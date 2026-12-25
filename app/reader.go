@@ -2715,7 +2715,8 @@ func (r *reader) senderRow(m core.MessageSummary) {
 			ui.Row().Style(style.Wrap(true), style.Gap(th.Space(1.5)), style.Align(style.Center)).Children(func() {
 				// Its hover clears the text by its padding; the margin keeps the text where it was.
 				who := kit.Pressable(kit.PressableOpts{}).Style(style.Gap(th.Space(1))).Style(style.Align(style.Center)).Label(target).
-					Style(style.Padding(th.Space(0.5), th.Space(1.5))).Style(style.Margin(-th.Space(0.5), -th.Space(1.5))).Style(style.Radius(t.Radius.Md))
+					Style(style.Padding(th.Space(0.5), th.Space(1.5))).Style(style.Margin(-th.Space(0.5), -th.Space(1.5))).Style(style.Radius(t.Radius.Md)).
+					Style(style.Shrink(1), style.MinWidth(0)) // a long address is cut short before the time
 				senderActions(who)
 				who.Children(func() {
 					ui.Text(name).Style(style.FontWeight(500), style.SingleLine(true))

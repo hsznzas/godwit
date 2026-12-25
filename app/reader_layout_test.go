@@ -631,3 +631,27 @@ func TestReaderCollapsedSubjectFollowsWidth(t *testing.T) {
 		return got != "" && len(got) < len(wide)
 	})
 }
+
+// In a narrow reader a long sender address is cut short before the time.
+func TestReaderNarrowSenderBeforeTime(t *testing.T) {
+	h, acc, _ := aiHarness(t, false, noAuto)
+	addr := "account-security-noreply@accountprotection.microsoft.example"
+	m := h.deliverOne(acc, coretest.Msg("Microsoft account team <"+addr+">", acc.Email, "New app", "body"))
+	h.openThread(m.ThreadID)
+	h.seeBody(m.ID)
+	for _, w := range []float32{1600, 1276, 1000} {
+		h.tt.Resize(w, 820)
+		h.tt.Frame()
+		from, ok := h.tt.Find("<" + addr + ">")
+		at, ok2 := h.tt.Find(senderDate(h.app.clock.Now(), m.SentAt))
+		if !ok || !ok2 {
+			t.Fatalf("at %v: address %v, time %v: %q", w, ok, ok2, h.tt.Texts())
+		}
+		if from.X+from.W > at.X {
+			t.Errorf("at %v the address ends at %.0f, over the time at %.0f", w, from.X+from.W, at.X)
+		}
+		if from.W < 40 {
+			t.Errorf("at %v the address is only %.0f wide", w, from.W)
+		}
+	}
+}
