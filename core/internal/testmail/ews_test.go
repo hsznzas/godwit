@@ -804,3 +804,24 @@ func TestEWSDescribe(t *testing.T) {
 		t.Errorf("Describe = %+v", d)
 	}
 }
+
+// The inbox comes before the other folders, whatever order the server lists
+// them in.
+func TestEWSInboxFirst(t *testing.T) {
+	s := testmail.StartEWS(t)
+	s.ReverseFolders()
+	s.Deliver("Archive", backendtest.Message("old@example.com", "old"))
+	s.Deliver("Inbox", backendtest.Message("in@example.com", "in"))
+	var l local
+	var got []backend.FolderRef
+	for _, p := range l.sync(t, s) {
+		for _, c := range p.Changes {
+			if m, ok := c.(backend.MessageAppeared); ok {
+				got = append(got, m.Folder)
+			}
+		}
+	}
+	if want := []backend.FolderRef{l.ref(t, "Inbox"), l.ref(t, "Archive")}; !slices.Equal(got, want) {
+		t.Fatalf("mail came from %v, want %v", got, want)
+	}
+}

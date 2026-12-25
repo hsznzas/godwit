@@ -269,6 +269,7 @@ type Adopter interface {
 type SyncRequest struct {
 	Account Cursor                    // the account's cursor, "" at first
 	Folders map[FolderRef]FolderState // the folders local storage holds
+	Roles   map[FolderRef]Role        // those with one, for SyncOrder
 	Only    []FolderRef               // sync only these folders (a Watch wake); nil for all
 	Window  Window
 	// Older, with Only, fetches only up to this many messages of each folder

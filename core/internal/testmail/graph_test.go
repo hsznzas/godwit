@@ -612,3 +612,65 @@ func TestGraphPurgeRechecksFolderBeforeThrottledRetry(t *testing.T) {
 		t.Fatalf("restored message: folder %q, exists %v; want it kept in INBOX", folder, exists)
 	}
 }
+
+// The inbox, sent mail and drafts come before the other folders, whatever
+// order the server lists them in, and in a round that finds the folders
+// unchanged too, as one resuming a first sync that was cut off.
+func TestGraphInboxFirst(t *testing.T) {
+	s := testmail.StartGraph(t)
+	s.Folder("BANKS")
+	s.ReverseFolders()
+	r := graphReceiver(t, s, nil)
+	inbox, banks := backend.FolderRef(s.Folder("INBOX")), backend.FolderRef(s.Folder("BANKS"))
+	first := []backend.FolderRef{inbox, backend.FolderRef(s.Folder("Sent Items")), backend.FolderRef(s.Folder("Drafts"))}
+	req := backend.SyncRequest{Folders: map[backend.FolderRef]backend.FolderState{}, Roles: map[backend.FolderRef]backend.Role{}}
+	var order []backend.FolderRef
+	req.FolderProgress = func(ref backend.FolderRef, _, _ int) { order = append(order, ref) }
+	s.Deliver("INBOX", backendtest.Message("in@example.com", "in"))
+	s.Deliver("BANKS", backendtest.Message("bank@example.com", "bank"))
+
+	cut := errors.New("cut off")
+	_, err := r.Sync(tctx(t), req, func(p backend.Page) error {
+		if p.Account != "" {
+			req.Account = p.Account
+		}
+		for _, c := range p.Changes {
+			if f, ok := c.(backend.FolderUpdated); ok {
+				req.Folders[f.Ref] = backend.FolderState{}
+				if f.Role != "" {
+					req.Roles[f.Ref] = f.Role
+				}
+			}
+		}
+		if _, ok := p.Folders[banks]; ok {
+			return cut
+		}
+		maps.Copy(req.Folders, p.Folders)
+		return nil
+	})
+	if !errors.Is(err, cut) || !slices.Equal(order[:3], first) {
+		t.Fatalf("first round %v, visited %v, want %v first", err, order, first)
+	}
+	if !req.Folders[inbox].Synced {
+		t.Fatal("the inbox was not done before the round was cut off")
+	}
+
+	order = nil
+	var got []backend.FolderRef
+	if _, err := r.Sync(tctx(t), req, func(p backend.Page) error {
+		for _, c := range p.Changes {
+			switch c := c.(type) {
+			case backend.FolderUpdated:
+				t.Errorf("the folders are listed again: %+v", c)
+			case backend.MessageAppeared:
+				got = append(got, c.Folder)
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(order[:3], first) || !slices.Equal(got, []backend.FolderRef{banks}) {
+		t.Fatalf("resumed: visited %v (want %v first), mail in %v (want only %v)", order, first, got, banks)
+	}
+}

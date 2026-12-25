@@ -159,12 +159,15 @@ func run(ctx context.Context, db *store.DB, recv backend.Receiver, accountID int
 		s.stable = d.Identity == backend.IdentityStable
 		s.allMail = d.Features[backend.FeatureAllMail].Level == backend.LevelSupported
 	}
-	states := map[backend.FolderRef]backend.FolderState{}
+	states, roles := map[backend.FolderRef]backend.FolderState{}, map[backend.FolderRef]backend.Role{}
 	for ref, f := range s.folders {
 		states[ref] = f.state()
+		if f.role != "" {
+			roles[ref] = backend.Role(f.role)
+		}
 	}
 	req := backend.SyncRequest{
-		Account: backend.Cursor(a.cursor), Folders: states, Only: only, Older: older,
+		Account: backend.Cursor(a.cursor), Folders: states, Roles: roles, Only: only, Older: older,
 		Window: backend.Window{Newest: a.limit, Since: a.since(time.Now())}, Pages: BackfillPages, PageSize: BackfillPage,
 		HeaderFields: headerFields, TextBytes: PartFetchBytes, TextParts: textRefs, Local: s,
 	}

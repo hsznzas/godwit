@@ -205,11 +205,12 @@ func (r *Receiver) Sync(ctx context.Context, req backend.SyncRequest, commit fun
 		return false, err
 	}
 	page := backend.Page{Account: account}
-	refs := slices.Sorted(maps.Keys(req.Folders))
+	refs, roles := slices.Sorted(maps.Keys(req.Folders)), req.Roles
 	if fs != nil {
-		refs = nil
+		refs, roles = nil, map[backend.FolderRef]backend.Role{}
 		for _, f := range fs {
 			page.Changes, refs = append(page.Changes, backend.FolderUpdated{Folder: f}), append(refs, f.Ref)
+			roles[f.Ref] = f.Role
 		}
 		for ref := range req.Folders {
 			if !slices.Contains(refs, ref) {
@@ -220,6 +221,7 @@ func (r *Receiver) Sync(ctx context.Context, req backend.SyncRequest, commit fun
 	if err := commit(page); err != nil {
 		return false, err
 	}
+	refs = backend.SyncOrder(refs, roles)
 	var errs []error
 	for _, ref := range refs {
 		if req.Only != nil && !slices.Contains(req.Only, ref) {

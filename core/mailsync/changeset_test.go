@@ -260,7 +260,7 @@ func TestScriptedPages(t *testing.T) {
 	var gotReq backend.SyncRequest
 	pages := [][]backend.Page{{
 		{Changes: []backend.Change{
-			backend.FolderUpdated{Folder: backend.Folder{Ref: "f1", Name: "Work"}},
+			backend.FolderUpdated{Folder: backend.Folder{Ref: "f1", Name: "Work", Role: backend.RoleArchive}},
 			appeared("x", "x@x"), appeared("y", "y@x"),
 		}, Account: "acc1", Folders: map[backend.FolderRef]backend.FolderState{"f1": {Cursor: "c1", Synced: true}}},
 		{Changes: []backend.Change{backend.MessageGone{Location: at("x")}}, Folders: map[backend.FolderRef]backend.FolderState{"f1": {Cursor: "c2", Synced: true}}},
@@ -304,6 +304,7 @@ func TestScriptedPages(t *testing.T) {
 	e.sync()
 	assert.Equal(t, backend.Cursor("acc1"), gotReq.Account)
 	assert.Equal(t, backend.FolderState{Cursor: "c2", Synced: true}, gotReq.Folders["f1"])
+	assert.Equal(t, map[backend.FolderRef]backend.Role{"f1": backend.RoleArchive}, gotReq.Roles)
 	assert.Empty(t, e.where())
 	assert.Empty(t, e.rows("SELECT 1 FROM folders WHERE name = 'Work'"))
 	assert.Equal(t, [][]any{{"acc2"}}, e.rows("SELECT cursor FROM accounts WHERE id = ?", acct))
@@ -612,7 +613,7 @@ func TestRecreatedSameNameFolder(t *testing.T) {
 	r := raw("a@x")
 	pages := []backend.Page{{Changes: []backend.Change{
 		backend.FolderUpdated{Folder: backend.Folder{Ref: "f0", Name: "INBOX"}},
-		backend.FolderUpdated{Folder: backend.Folder{Ref: "f1", Name: "Work"}},
+		backend.FolderUpdated{Folder: backend.Folder{Ref: "f1", Name: "Work", Role: backend.RoleArchive}},
 		backend.MessageAppeared{Location: backend.Location{Folder: "f0", Ref: "x"}, Backfill: true,
 			Content: &backend.Content{Size: int64(len(r)), Date: time.Now(), Raw: r}},
 	}}, {Changes: []backend.Change{

@@ -259,6 +259,14 @@ func (s *Graph) MessageState(immutableID string) (folderID string, read, flagged
 	return it.folderID, it.read, it.flagged, slices.Clone(it.categories), true
 }
 
+// ReverseFolders lists the folders the other way round, as Microsoft's IDs
+// follow no order of use: the inbox is no longer first.
+func (s *Graph) ReverseFolders() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	slices.Reverse(s.folders)
+}
+
 func (s *Graph) addFolder(parent, name, wellKnown string) *graphFolder {
 	s.nextID++
 	s.seq++

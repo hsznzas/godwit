@@ -227,6 +227,14 @@ func (s *EWS) RejectNextSendAuth() {
 	s.rejectSend = true
 }
 
+// ReverseFolders lists the folders below the root the other way round: the
+// inbox is no longer first.
+func (s *EWS) ReverseFolders() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	slices.Reverse(s.folders[1:])
+}
+
 // Count is how many items the top-level folder name holds.
 func (s *EWS) Count(name string) int {
 	s.mu.Lock()
