@@ -159,6 +159,8 @@ type Service struct {
 	kept    map[int64]*downloadConn // an attachmentFetcher's connection between two files
 	cacheMu sync.Mutex              // a cached file and its row change together: evict holds no account lock
 
+	accountSyncMu sync.Mutex // one account sync round at a time, and its settings row
+
 	settingsMu sync.Mutex                  // settings read then written (SetSettings, the trusted senders)
 	settingsAt settingsReads               // what loadSettings read, while the store has not written since
 	proxy      atomic.Pointer[proxyConfig] // the saved proxy (loadProxy, SetSettings), read by Proxy
@@ -531,6 +533,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	perftrace.Mark("core.start_workers")
 	s.startAddressBookSync()
 	perftrace.Mark("core.address_books")
+	s.startAccountSyncLoop()
 	s.startSimpleLogin()
 	s.startAppleRelay()
 	if err := s.ledger.recover(ctx); err != nil {

@@ -67,6 +67,12 @@ type Service interface {
 	DraftCounts(ctx context.Context) (map[int64]int, error)
 	DraftFromQuickReply(ctx context.Context, messageID int64, r core.QuickReply) (core.Draft, error)
 	EmptyFolder(ctx context.Context, folderID int64) ([]int64, error)
+	AccountSyncStatus(ctx context.Context) (core.AccountSyncStatus, error)
+	AccountSyncCode(ctx context.Context) (string, error)
+	EnableAccountSync(ctx context.Context, accountID int64, replace bool) (string, error)
+	JoinAccountSync(ctx context.Context, accountID int64, code string) ([]core.Account, error)
+	DisableAccountSync(ctx context.Context, erase bool) error
+	SyncAccounts(ctx context.Context) ([]core.Account, error)
 	ExportAccountsFile(ctx context.Context) (string, error)
 	FetchAttachments(ctx context.Context, attachmentIDs []int64, fn func(path string, info core.AttachmentInfo) error) (err error)
 	Find(ctx context.Context, q core.FindQuery) (core.FindResult, error)

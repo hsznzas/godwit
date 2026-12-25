@@ -300,6 +300,8 @@ var sentinels = map[string]error{
 	"needs_answer":    core.ErrNeedsAnswer,
 	"no_ui":           core.ErrNoUI,
 	"skill_not_found": core.ErrSkillNotFound, "closed": core.ErrClosed, "canceled": context.Canceled,
+	"account_sync_off": core.ErrAccountSyncOff, "account_sync_code": core.ErrAccountSyncCode, "account_sync_exists": core.ErrAccountSyncExists,
+	"account_sync_none": core.ErrAccountSyncNone, "account_sync_unsupported": core.ErrAccountSyncUnsupported,
 	"bad_account_export": core.ErrBadAccountExport, "unsupported_export_version": core.ErrUnsupportedExportVersion,
 	"deadline": context.DeadlineExceeded, "oauth_not_configured": auth.ErrOAuthNotConfigured,
 	"auth_failed": backend.ErrAuthFailed, "flow_expired": auth.ErrFlowExpired, "invalid_grant": auth.ErrInvalidGrant, "access_denied": auth.ErrAccessDenied,

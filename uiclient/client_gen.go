@@ -21,6 +21,14 @@ func (cl *Client) AccountOpenPGP(ctx context.Context, accountID int64) (core.Acc
 	return call[core.AccountOpenPGP](cl, ctx, "AccountOpenPGP", accountID)
 }
 
+func (cl *Client) AccountSyncCode(ctx context.Context) (string, error) {
+	return call[string](cl, ctx, "AccountSyncCode")
+}
+
+func (cl *Client) AccountSyncStatus(ctx context.Context) (core.AccountSyncStatus, error) {
+	return call[core.AccountSyncStatus](cl, ctx, "AccountSyncStatus")
+}
+
 func (cl *Client) AddAccount(ctx context.Context, in core.AccountInput) (core.Account, error) {
 	return call[core.Account](cl, ctx, "AddAccount", in)
 }
@@ -297,6 +305,10 @@ func (cl *Client) DevPreviewSignInCode(ctx context.Context, messageID int64, lin
 	return callErr(cl, ctx, "DevPreviewSignInCode", messageID, link)
 }
 
+func (cl *Client) DisableAccountSync(ctx context.Context, erase bool) error {
+	return callErr(cl, ctx, "DisableAccountSync", erase)
+}
+
 func (cl *Client) DraftAttachmentFiles(ctx context.Context, draftID int64, attachmentIDs []int64) ([]core.DraftFile, error) {
 	return call[[]core.DraftFile](cl, ctx, "DraftAttachmentFiles", draftID, attachmentIDs)
 }
@@ -323,6 +335,10 @@ func (cl *Client) EditProposedRule(ctx context.Context, id int64) (core.Rule, er
 
 func (cl *Client) EmptyFolder(ctx context.Context, folderID int64) ([]int64, error) {
 	return call[[]int64](cl, ctx, "EmptyFolder", folderID)
+}
+
+func (cl *Client) EnableAccountSync(ctx context.Context, accountID int64, replace bool) (string, error) {
+	return call[string](cl, ctx, "EnableAccountSync", accountID, replace)
 }
 
 func (cl *Client) ExportAccountsFile(ctx context.Context) (string, error) {
@@ -423,6 +439,10 @@ func (cl *Client) InlineSignatureImages(ctx context.Context, html string) (strin
 
 func (cl *Client) InstallPlugin(ctx context.Context, srcDir string) (core.PluginInfo, error) {
 	return call[core.PluginInfo](cl, ctx, "InstallPlugin", srcDir)
+}
+
+func (cl *Client) JoinAccountSync(ctx context.Context, accountID int64, code string) ([]core.Account, error) {
+	return call[[]core.Account](cl, ctx, "JoinAccountSync", accountID, code)
 }
 
 func (cl *Client) KeychainStatus(ctx context.Context) error {
@@ -1099,6 +1119,10 @@ func (cl *Client) SummaryArrivalState(ctx context.Context) (core.SummaryArrival,
 
 func (cl *Client) SwitchToGraph(ctx context.Context, id int64) (core.Account, error) {
 	return call[core.Account](cl, ctx, "SwitchToGraph", id)
+}
+
+func (cl *Client) SyncAccounts(ctx context.Context) ([]core.Account, error) {
+	return call[[]core.Account](cl, ctx, "SyncAccounts")
 }
 
 func (cl *Client) SyncAddressBook(ctx context.Context, id int64) error {

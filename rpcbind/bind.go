@@ -63,6 +63,11 @@ var table = []Error{
 	{Code: "account_parent", Err: core.ErrAccountParent},
 	{Code: "bad_account_export", Err: core.ErrBadAccountExport},
 	{Code: "unsupported_export_version", Err: core.ErrUnsupportedExportVersion},
+	{Code: "account_sync_off", Err: core.ErrAccountSyncOff},
+	{Code: "account_sync_code", Err: core.ErrAccountSyncCode},
+	{Code: "account_sync_exists", Err: core.ErrAccountSyncExists},
+	{Code: "account_sync_none", Err: core.ErrAccountSyncNone},
+	{Code: "account_sync_unsupported", Err: core.ErrAccountSyncUnsupported},
 	{Code: "address_book_not_found", Err: core.ErrAddressBookNotFound},
 	{Code: "no_address_books", Err: core.ErrNoAddressBooks},
 	{Code: "local_archive", Err: core.ErrLocalArchive},
@@ -290,6 +295,11 @@ var uiOnly = map[string]bool{
 	// Account import from the file the interface's user picked, read by the backend: an export
 	// can outgrow one request. The preview's digest binds the import to the bytes shown.
 	"PreviewAccountImportFile": true, "ImportAccountsFile": true,
+	// Account sync sends every account's sign-in, encrypted, to the main account's mailbox, now
+	// and later unattended, and its recovery code opens them: only the interface's user turns it
+	// on or off, joins it or reads the code. No program gets the code or can start the upload.
+	"EnableAccountSync": true, "JoinAccountSync": true, "DisableAccountSync": true,
+	"AccountSyncCode": true, "AccountSyncStatus": true, "SyncAccounts": true,
 	// Wire helper for the operating system's installed translation languages.
 	"SystemTranslatorLanguages": true,
 	// The Store package's About check: egress to the Store's catalog, through the user's proxy.

@@ -82,6 +82,11 @@ type settingsPage struct {
 	importErr     error                                                                          // ImportAccounts's failure
 	update        func(ctx context.Context, id int64, p core.AccountPatch) (core.Account, error) // tests swap it
 
+	accountSync    core.AccountSyncStatus // 账户同步, as last read
+	accountSyncing bool                   // SyncAccounts runs
+	syncCode       string                 // the recovery code its dialog shows
+	syncErase      bool                   // turning it off deletes the mailbox's copy too
+
 	openpgp openpgpView // the account pages' OpenPGP section
 
 	clients   map[string]mcpclients.State // 接入 AI 应用: how each AI app stands, as last read
@@ -209,6 +214,7 @@ func (p *settingsPage) refresh(hints []events.Event) {
 	switch sec, acc := p.section(); {
 	case acc != nil:
 		p.readUsage(acc.ID)
+		p.readAccountSync()
 		p.readMailbox(acc.ID)
 	case sec == "models" || sec == "features" || sec == "mcp" || sec == "clients":
 		if sec == "features" && hints == nil {

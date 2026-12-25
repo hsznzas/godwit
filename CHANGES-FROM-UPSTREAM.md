@@ -8,3 +8,6 @@ This is a modified copy of [Godwit](https://github.com/godwit-email/godwit)
 - `.github/workflows/`: the original project's workflows (publishing, store,
   website, CI) are kept in `.github/upstream-workflows/`, where they do not run.
   `build.yml` builds the Mac and Windows apps instead.
+- Account sync: every account and its sign-in can be kept, encrypted, in one
+  account's own mailbox, so another device gets them with a recovery code. Off
+  by default. See `docs/adr/0072-account-sync-in-the-main-mailbox.md`.

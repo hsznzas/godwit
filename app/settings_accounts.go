@@ -793,6 +793,7 @@ func (p *settingsPage) accountView(acc core.Account) {
 		login = append(login, row("Microsoft Graph", i18n.T("settings.account.graph.help"), func() ui.Element { p.graphButton(acc, false); return ui.Element{} }))
 	}
 	settingsSection(i18n.T("settings.account.login"), "", login...)
+	p.accountSyncSection(acc)
 	settingsSection(i18n.T("settings.account.export"), "",
 		row(i18n.T("settings.account.export.row"), i18n.T("settings.account.export.help"), func() ui.Element {
 			rowButton(i18n.T("settings.account.export.button"), kit.Outline, p.exporting).OnClick(live.H(p.exportAccounts))
@@ -1136,7 +1137,7 @@ func (p *settingsPage) authButton(acc core.Account, prov auth.Provider, banner b
 func (p *settingsPage) openDialog(kind string, acc core.Account) {
 	p.dialog, p.open, p.busy, p.dlgErr, p.dlgAcc = kind, true, false, nil, acc.ID
 	p.dlgGen++
-	p.secret = ""
+	p.secret, p.syncCode, p.syncErase = "", "", false
 	saved, pub := acc.OAuthClientID, publicClient(accountProvider(p.a, acc))
 	public := pub != nil && saved == pub.ID
 	if public {
@@ -1167,6 +1168,7 @@ func sessionURL(s core.Server) string {
 
 func (p *settingsPage) closeDialog() {
 	p.dialog, p.open, p.busy, p.dlgErr, p.secret = "", false, false, nil, ""
+	p.syncCode, p.syncErase = "", false
 	p.showSecret = false
 	p.iconSelected, p.iconUpload, p.iconPreview = "", nil, nil
 }
@@ -1362,6 +1364,8 @@ func (p *settingsPage) dialogParts() (d accountDialog, ok bool) {
 				}
 			})
 		}
+	case dialogSyncOn, dialogSyncReplace, dialogSyncJoin, dialogSyncCode, dialogSyncOff:
+		return p.accountSyncDialog(acc), true
 	case "identity", "identity_remove":
 		title, desc, label, opts, body, confirm, incomplete = p.identityDialog(acc)
 	case "cache":

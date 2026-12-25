@@ -73,6 +73,7 @@ type syncer struct {
 	page       int
 	budget     int // range backfill pages left this round
 	more       bool
+	vaulted    int // messages fetchImport left out as account sync's
 }
 
 // heldLocal is a sync's backend.Local, each call local work for its watchdog.
@@ -289,7 +290,7 @@ func (s *syncer) folders(ctx context.Context) ([]*folder, error) {
 	listed := map[backend.FolderRef]bool{}
 	rs := Roles(list)
 	for i, d := range list {
-		if !Selectable(d) {
+		if !Selectable(d) || isVault(d) {
 			continue
 		}
 		f := folderOf(d, rs[i])
@@ -588,7 +589,7 @@ func (s *syncer) syncFlags(fl []imap.Flag) backend.Flags {
 func (s *syncer) fetchImport(ctx context.Context, f *folder, set imap.NumSet, backfill bool) (msgs []*imapclient.FetchMessageBuffer, top uint32, located []backend.Change, err error) {
 	opts := s.importItems()
 	if s.gmail {
-		opts = &imap.FetchOptions{UID: true, Flags: true, GmailMsgID: true}
+		opts = &imap.FetchOptions{UID: true, Flags: true, GmailMsgID: true, GmailLabels: true}
 	}
 	if msgs, err = s.c.Fetch(set, opts).Collect(); err != nil {
 		return nil, 0, nil, err
@@ -602,6 +603,12 @@ func (s *syncer) fetchImport(ctx context.Context, f *folder, set imap.NumSet, ba
 	if !s.gmail {
 		return msgs, top, nil, nil
 	}
+	// Gmail keeps the vault folder's messages in All Mail too: not mail to show.
+	n := len(msgs)
+	msgs = slices.DeleteFunc(msgs, func(m *imapclient.FetchMessageBuffer) bool {
+		return slices.Contains(m.GmailLabels, backend.VaultFolder)
+	})
+	s.vaulted += n - len(msgs)
 	var refs []backend.MessageRef
 	var ids []string
 	for _, m := range msgs {
@@ -739,11 +746,12 @@ func (s *syncer) backfill(ctx context.Context, f *folder, n uint32) error {
 	if len(uids) == 0 {
 		return nil
 	}
+	vaulted := s.vaulted
 	msgs, _, located, err := s.fetchImport(ctx, f, imap.UIDSetNum(uids...), true)
 	if err != nil {
 		return err
 	}
-	if s.condstore && len(msgs)+len(located) < len(uids) && !f.snapshotNeeded {
+	if s.condstore && len(msgs)+len(located)+s.vaulted-vaulted < len(uids) && !f.snapshotNeeded {
 		// Persist SnapshotNeeded before importing the partial page so a crash
 		// between message inserts and a later cursor commit still recovers the
 		// omitted UIDs on restart.

@@ -558,6 +558,26 @@ type QuotaReader interface {
 	Quota(ctx context.Context) (Quota, error)
 }
 
+// VaultFolder is the mailbox folder that holds the account sync's encrypted
+// messages. Backends that keep one leave it out of what Sync reports.
+// ErrVaultUnsupported means the server cannot delete single messages, so old
+// vault messages would pile up in it.
+var ErrVaultUnsupported = errors.New("the server cannot keep a vault")
+
+const VaultFolder = "Godwit Sync"
+
+// VaultStore is a Receiver whose server can keep the account sync's
+// messages in VaultFolder.
+type VaultStore interface {
+	// ReadVault reads the messages in the folder; none when it does not exist.
+	ReadVault(ctx context.Context) (map[Location][]byte, error)
+	// WriteVault stores raw in the folder, creating it if needed.
+	WriteVault(ctx context.Context, raw []byte) error
+	// RemoveVault deletes messages ReadVault read, for good; those already
+	// gone are fine.
+	RemoveVault(ctx context.Context, at []Location) error
+}
+
 // Sender is an account's sending backend. The outbox, approvals and sending
 // at most once stay in core (ADR 0003, 0006).
 type Sender interface {

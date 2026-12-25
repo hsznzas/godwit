@@ -74,11 +74,12 @@ func (s *syncer) fillGaps(ctx context.Context, f *folder, on []imap.UID) (bool, 
 			return true, nil
 		}
 		s.budget--
+		vaulted := s.vaulted
 		msgs, _, located, err := s.fetchImport(ctx, f, imap.UIDSetNum(page...), true)
 		if err != nil {
 			return false, err
 		}
-		if len(msgs)+len(located) < len(page) {
+		if len(msgs)+len(located)+s.vaulted-vaulted < len(page) {
 			incomplete = true
 		}
 		cutoff := time.Now().Add(-gapRecent)

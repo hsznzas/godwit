@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"maps"
 	"net"
@@ -396,13 +397,19 @@ func (s session) Append(mb string, r imap.LiteralReader, o *imap.AppendOptions) 
 		s.conn.Conn.Close()
 		return nil, errors.New("dropped before append")
 	}
-	d, err := s.Session.Append(mb, r, o)
+	raw, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
+	d, err := s.Session.Append(mb, bytes.NewReader(raw), o)
 	if err == nil && s.s.dropAppend.CompareAndSwap(true, false) {
 		s.conn.Conn.Close()
 		return nil, errors.New("dropped")
 	}
 	if err == nil && s.s.cfg.gmail {
-		s.s.addGmail(map[string]imap.UID{mb: d.UID}) // shortcut: Gmail also files it in All Mail; add when a test needs it
+		if err := s.s.appendedGmail(mb, d.UID, raw, o); err != nil {
+			return nil, err
+		}
 	}
 	if !s.s.cfg.uidplus {
 		d = nil

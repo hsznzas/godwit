@@ -1,6 +1,7 @@
 package testmail
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"maps"
@@ -183,6 +184,24 @@ func (s *IMAP) addGmail(uids map[string]imap.UID) *GmailMessage {
 	m := &GmailMessage{ID: 18000000000000000001 + uint64(len(s.gm)), s: s, uids: uids}
 	s.gm = append(s.gm, m)
 	return m
+}
+
+// appendedGmail keeps the message a client appended to folder as Gmail does:
+// in All Mail too, unless it is in the trash or spam.
+func (s *IMAP) appendedGmail(folder string, uid imap.UID, raw []byte, o *imap.AppendOptions) error {
+	uids := map[string]imap.UID{folder: uid}
+	if folder != GmailAllMail && folder != GmailTrash && folder != GmailSpam {
+		all, err := s.User.Append(GmailAllMail, bytes.NewReader(raw), o)
+		if err != nil {
+			return err
+		}
+		uids[GmailAllMail] = all.UID
+	}
+	m := s.addGmail(uids)
+	s.gmu.Lock()
+	defer s.gmu.Unlock()
+	m.raw, m.flags = string(raw), slices.Clone(o.Flags)
+	return nil
 }
 
 // Label adds the message to folder, as another client does: a new UID there,
