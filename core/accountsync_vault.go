@@ -116,6 +116,9 @@ type vaultEntry struct {
 	// Secrets are only ever stored with the servers they work on.
 	At        int64 `json:"at"`
 	SecretsAt int64 `json:"secrets_at"`
+	// Refused is set once the server refused a device Secrets: a device whose
+	// own work replaces them.
+	Refused bool `json:"refused,omitempty"`
 }
 
 // vaultDoc is the synced accounts by address. Removed are the addresses a
@@ -170,8 +173,11 @@ func mergeEntries(a, b vaultEntry) vaultEntry {
 	if b.At > a.At {
 		out.Config, out.At = b.Config, b.At
 	}
-	if b.SecretsAt > a.SecretsAt {
-		out.Secrets, out.SecretsAt = b.Secrets, b.SecretsAt
+	switch {
+	case b.Secrets == a.Secrets:
+		out.SecretsAt, out.Refused = max(a.SecretsAt, b.SecretsAt), a.Refused || b.Refused
+	case b.SecretsAt > a.SecretsAt:
+		out.Secrets, out.SecretsAt, out.Refused = b.Secrets, b.SecretsAt, b.Refused
 	}
 	return out
 }

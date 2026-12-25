@@ -25,21 +25,22 @@ type Received struct {
 
 // Inbox records what the test SMTP server received.
 type Inbox struct {
-	mu         sync.Mutex
-	msgs       []Received
-	fail       int
-	sent       *IMAP // SaveToSent target
-	rejectAuth bool
-	authOff    bool                    // DisableAuth
-	user       string                  // alice's username; "" means alice
-	password   string                  // alice's; "" means secret
-	senders    []string                // SetSenders; nil means any
-	xoauth2    func(token string) bool // nil = XOAUTH2 not offered
-	loginOnly  bool
-	auths      int
-	block      chan struct{} // closed by the BlockData release func
-	entered    chan struct{}
-	replies    map[replyKey]reply
+	mu          sync.Mutex
+	msgs        []Received
+	fail        int
+	sent        *IMAP // SaveToSent target
+	rejectAuth  bool
+	authOff     bool                    // DisableAuth
+	user        string                  // alice's username; "" means alice
+	password    string                  // alice's; "" means secret
+	appPassword string                  // accepted too, unless ""
+	senders     []string                // SetSenders; nil means any
+	xoauth2     func(token string) bool // nil = XOAUTH2 not offered
+	loginOnly   bool
+	auths       int
+	block       chan struct{} // closed by the BlockData release func
+	entered     chan struct{}
+	replies     map[replyKey]reply
 }
 
 // SMTPStage is when a Reply answers.
@@ -133,6 +134,13 @@ func (in *Inbox) SetSenders(addrs ...string) {
 	in.mu.Unlock()
 }
 
+// AddPassword makes the server accept pw too, as with app passwords.
+func (in *Inbox) AddPassword(pw string) {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	in.appPassword = pw
+}
+
 // SetPassword changes alice's password.
 func (in *Inbox) SetPassword(pw string) {
 	in.mu.Lock()
@@ -203,12 +211,13 @@ func (s *smtpSession) Auth(mech string) (sasl.Server, error) {
 	s.in.mu.Lock()
 	s.in.auths++
 	reject, off, username, password := s.in.rejectAuth, s.in.authOff, cmp.Or(s.in.user, "alice"), cmp.Or(s.in.password, "secret")
+	app := s.in.appPassword
 	s.in.mu.Unlock()
 	if off {
 		return authOffServer{}, nil
 	}
 	login := func(user, pass string) error {
-		if reject || user != username || pass != password {
+		if reject || user != username || pass != password && (app == "" || pass != app) {
 			return errors.New("invalid credentials")
 		}
 		s.auth = true

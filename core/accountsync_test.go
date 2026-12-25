@@ -2,7 +2,9 @@ package core
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
@@ -30,13 +32,19 @@ func syncDevice(t *testing.T) *Service {
 type syncMailbox struct {
 	im   *testmail.IMAP
 	smtp string
+	in   *testmail.Inbox
+}
+
+func (m syncMailbox) setPassword(pw string) {
+	m.im.SetPassword(pw)
+	m.in.SetPassword(pw)
 }
 
 func newSyncMailbox(t *testing.T, opts ...testmail.Option) syncMailbox {
 	t.Helper()
 	im := testmail.StartIMAP(t, opts...)
-	smtp, _ := testmail.StartSMTP(t, testmail.SaveToSent(im))
-	return syncMailbox{im, smtp}
+	smtp, in := testmail.StartSMTP(t, testmail.SaveToSent(im))
+	return syncMailbox{im, smtp, in}
 }
 
 func (m syncMailbox) add(t *testing.T, s *Service, email string) Account {
@@ -178,7 +186,7 @@ func TestAccountSyncPasswordChange(t *testing.T) {
 	_, err = b.JoinAccountSync(bg, main.add(t, b, "main@example.com").ID, code)
 	require.NoError(t, err)
 
-	work.im.SetPassword("changed")
+	work.setPassword("changed")
 	workB := accountNamed(t, b, "work@example.com")
 	require.Error(t, b.SyncNow(bg, workB.ID))
 	assert.Equal(t, "reauth_required", accountNamed(t, b, "work@example.com").Status)
@@ -323,7 +331,7 @@ func TestSyncDirectionOAuth(t *testing.T) {
 	_, key, _ := parseSyncCode(newSyncCode())
 	now := time.Now()
 	cfg := ExportedAccount{Receiving: ExportedServer{Host: "h", Auth: AuthOAuth}}
-	l := localSyncAccount{config: cfg, secrets: vaultSecrets{Main: "mine"}, works: true}
+	l := localSyncAccount{config: cfg, secrets: vaultSecrets{Main: "mine"}, receives: true, works: true}
 	v := vaultEntry{Config: cfg, Secrets: vaultSecrets{Main: "theirs"}, SecretsAt: now.UnixMilli()}
 	servers := key.fingerprint(serversOf(cfg))
 	was := syncSeen{Tried: "older", Servers: servers}
@@ -338,9 +346,15 @@ func TestSyncDirectionOAuth(t *testing.T) {
 	old.SecretsAt = now.Add(-8 * 24 * time.Hour).UnixMilli()
 	check(l, old, was, true, false)
 	broken := l
-	broken.works = false
+	broken.works, broken.receives = false, false
 	check(broken, v, was, false, true)
 	check(broken, v, syncSeen{Tried: key.fingerprint(v.Secrets)}, false, false) // tried already
+	sending := l                                                                // only the sending server refuses it
+	sending.works = false
+	check(sending, v, was, false, false)
+	refused := v
+	refused.Refused = true
+	check(l, refused, was, false, false) // or two devices trade rotated tokens for ever
 	moved := old
 	moved.Config.Receiving.Host = "elsewhere"
 	check(broken, moved, was, false, false)
@@ -380,18 +394,16 @@ func workPassword(t *testing.T, s *Service) string {
 }
 
 // A device that joins with an outdated password it has not yet been refused
-// must not spread it, and takes the good one once it is.
+// must not spread it, and takes the good one.
 func TestAccountSyncJoinStalePassword(t *testing.T) {
 	p := newSyncPair(t)
 	workB := p.work.add(t, p.b, "work@example.com")
-	p.work.im.SetPassword("changed")
+	p.work.setPassword("changed")
 	require.NoError(t, keyring.Set(keyringService, p.a.keyringUser(p.workA.ID), "changed"))
 	syncRoundOK(t, p.a)
 	p.join(t)
 	syncRoundOK(t, p.a)
 	assert.Equal(t, "changed", workPassword(t, p.a))
-	require.Error(t, p.b.SyncNow(bg, workB.ID))
-	syncRoundOK(t, p.b)
 	assert.Equal(t, "changed", workPassword(t, p.b))
 	require.NoError(t, p.b.SyncNow(bg, workB.ID))
 }
@@ -417,6 +429,7 @@ func TestAccountSyncReplay(t *testing.T) {
 	for _, raw := range vaultMessages(t, p.a, p.mainA.ID) {
 		old = raw
 	}
+	p.work.setPassword("changed")
 	require.NoError(t, keyring.Set(keyringService, p.a.keyringUser(p.workA.ID), "changed"))
 	syncRoundOK(t, p.a)
 	v, release, err := p.a.dialVault(bg, p.mainA.ID)
@@ -426,6 +439,152 @@ func TestAccountSyncReplay(t *testing.T) {
 	require.NoError(t, v.WriteVault(bg, old))
 	syncRoundOK(t, p.a)
 	assert.Equal(t, "changed", workPassword(t, p.a))
+	p.join(t)
+	assert.Equal(t, "changed", workPassword(t, p.b), "the synced copy is put right too")
+}
+
+// Nor does an old message bring back an account this device removed.
+func TestAccountSyncReplayRemoved(t *testing.T) {
+	p := newSyncPair(t)
+	var old []byte
+	for _, raw := range vaultMessages(t, p.a, p.mainA.ID) {
+		old = raw
+	}
+	require.NoError(t, p.a.RemoveAccount(bg, p.workA.ID))
+	syncRoundOK(t, p.a)
+	v, release, err := p.a.dialVault(bg, p.mainA.ID)
+	require.NoError(t, err)
+	defer release()
+	require.NoError(t, v.RemoveVault(bg, slices.Collect(maps.Keys(vaultMessages(t, p.a, p.mainA.ID)))))
+	require.NoError(t, v.WriteVault(bg, old))
+	assert.Empty(t, syncRoundOK(t, p.a))
+}
+
+// A lost sending password comes back, and its loss does not spread.
+func TestAccountSyncLostSendPassword(t *testing.T) {
+	p := newSyncPair(t)
+	p.work.in.SetPassword("send")
+	require.NoError(t, p.a.UpdateSendPassword(bg, p.workA.ID, "send"))
+	syncRoundOK(t, p.a)
+	p.join(t)
+	workB := accountNamed(t, p.b, "work@example.com")
+	require.NoError(t, keyring.Delete(keyringService, p.a.sendUser(p.workA.ID)))
+	syncRoundOK(t, p.a)
+	syncRoundOK(t, p.b)
+	for _, user := range []string{p.a.sendUser(p.workA.ID), p.b.sendUser(workB.ID)} {
+		got, err := keyring.Get(keyringService, user)
+		require.NoError(t, err)
+		assert.Equal(t, "send", got)
+	}
+}
+
+// Three devices, one joining late with whatever password it has; passwords
+// changed at the server and typed in anywhere, the server refusing a good one
+// now and then, in any order. Once all have looked again, each has the password
+// that works, and nobody writes any more.
+func TestAccountSyncConverges(t *testing.T) {
+	for seed := range uint64(20) {
+		t.Run(fmt.Sprint(seed), func(t *testing.T) { convergeOnce(t, rand.New(rand.NewPCG(seed, 1))) })
+	}
+}
+
+func convergeOnce(t *testing.T, rnd *rand.Rand) {
+	p := newSyncPair(t)
+	p.join(t)
+	c := syncDevice(t)
+	mainC := p.main.add(t, c, "main@example.com")
+	p.work.add(t, c, "work@example.com")
+	devices, joined, good := []*Service{p.a, p.b, c}, false, "secret"
+	id := func(s *Service) int64 { return accountNamed(t, s, "work@example.com").ID }
+	round := func(d int) {
+		if d == 2 && !joined {
+			joined = true
+			_, err := c.JoinAccountSync(bg, mainC.ID, p.code)
+			require.NoError(t, err)
+			return
+		}
+		syncRoundOK(t, devices[d])
+	}
+	var log []string
+	for i := range 14 {
+		d := rnd.IntN(len(devices))
+		s, did := devices[d], "syncs"
+		switch rnd.IntN(6) {
+		case 0:
+			good, did = fmt.Sprintf("p%d", i), "types a new password"
+			p.work.setPassword(good)
+			require.NoError(t, s.UpdatePassword(bg, id(s), good))
+		case 1:
+			did = "is refused for a moment"
+			p.work.setPassword("nobody has this")
+			_ = s.SyncNow(bg, id(s))
+			p.work.setPassword(good)
+		case 2, 3:
+			did = "connects"
+			_ = s.SyncNow(bg, id(s))
+		default:
+			round(d)
+		}
+		log = append(log, fmt.Sprint(d, " ", did))
+	}
+	settle := func() {
+		for d, s := range devices {
+			_ = s.SyncNow(bg, id(s))
+			round(d)
+		}
+	}
+	for range 5 {
+		settle()
+	}
+	for d, s := range devices {
+		assert.Equal(t, good, workPassword(t, s), "device %d after %v", d, log)
+		require.NoError(t, s.SyncNow(bg, id(s)))
+	}
+	before := vaultMessages(t, p.a, p.mainA.ID)
+	settle()
+	assert.Equal(t, before, vaultMessages(t, p.a, p.mainA.ID), "settled")
+}
+
+// A good password refused for a moment does not give way to an outdated one
+// that merely has not been refused yet.
+func TestAccountSyncMomentaryRefusal(t *testing.T) {
+	p := newSyncPair(t)
+	p.work.add(t, p.b, "work@example.com") // with the password about to be outdated
+	p.work.setPassword("changed")
+	require.NoError(t, p.a.UpdatePassword(bg, p.workA.ID, "changed"))
+	syncRoundOK(t, p.a)
+	p.work.setPassword("nobody has this")
+	require.Error(t, p.a.SyncNow(bg, p.workA.ID))
+	syncRoundOK(t, p.a)
+	p.work.setPassword("changed")
+	require.NoError(t, p.a.SyncNow(bg, p.workA.ID))
+
+	p.join(t)
+	syncRoundOK(t, p.a)
+	assert.Equal(t, "changed", workPassword(t, p.a))
+	assert.Equal(t, "changed", workPassword(t, p.b))
+}
+
+// A device that signs in to both servers with one password is not given
+// another's separate sending password.
+func TestAccountSyncNoSendPasswordNeeded(t *testing.T) {
+	p := newSyncPair(t)
+	p.work.in.AddPassword("send")
+	require.NoError(t, p.a.UpdateSendPassword(bg, p.workA.ID, "send"))
+	syncRoundOK(t, p.a)
+	workB := p.work.add(t, p.b, "work@example.com")
+	p.join(t)
+	_, err := keyring.Get(keyringService, p.b.sendUser(workB.ID))
+	require.ErrorIs(t, err, keyring.ErrNotFound)
+
+	p.work.setPassword("changed") // nor does its lack of one remove the other's
+	require.NoError(t, p.b.UpdatePassword(bg, workB.ID, "changed"))
+	syncRoundOK(t, p.b)
+	syncRoundOK(t, p.a)
+	assert.Equal(t, "changed", workPassword(t, p.a))
+	got, err := keyring.Get(keyringService, p.a.sendUser(p.workA.ID))
+	require.NoError(t, err)
+	assert.Equal(t, "send", got)
 }
 
 // An account imported again under the same address with another server has no
@@ -465,16 +624,40 @@ func TestAccountSyncBothChanged(t *testing.T) {
 	p.join(t)
 	workB := accountNamed(t, p.b, "work@example.com")
 	require.NoError(t, keyring.Set(keyringService, p.a.keyringUser(p.workA.ID), "p2")) // never uploaded
-	p.work.im.SetPassword("p3")
+	p.work.setPassword("p3")
 	require.NoError(t, keyring.Set(keyringService, p.b.keyringUser(workB.ID), "p3"))
 	syncRoundOK(t, p.b)
-	syncRoundOK(t, p.a) // not refused yet
+	syncRoundOK(t, p.a) // whose status does not say yet that p2 is refused
 	syncRoundOK(t, p.b)
 	assert.Equal(t, "p3", workPassword(t, p.b))
-	require.Error(t, p.a.SyncNow(bg, p.workA.ID))
-	syncRoundOK(t, p.a)
 	assert.Equal(t, "p3", workPassword(t, p.a))
 	require.NoError(t, p.a.SyncNow(bg, p.workA.ID))
+}
+
+// While the server cannot be asked, neither password replaces the other, and
+// a pair it has judged is not tried again every round.
+func TestAccountSyncSettle(t *testing.T) {
+	p := newSyncPair(t)
+	p.join(t)
+	workB := accountNamed(t, p.b, "work@example.com")
+	p.work.setPassword("changed")
+	require.NoError(t, p.a.UpdatePassword(bg, p.workA.ID, "changed"))
+	syncRoundOK(t, p.a)
+	p.work.setPassword("nobody has this")
+	require.NoError(t, keyring.Set(keyringService, p.b.keyringUser(workB.ID), "p4"))
+	syncRoundOK(t, p.b)
+	assert.Equal(t, "p4", workPassword(t, p.b))
+	n := p.work.im.Logins()
+	syncRoundOK(t, p.b) // its status changed: once more
+	syncRoundOK(t, p.b)
+	syncRoundOK(t, p.b)
+	assert.LessOrEqual(t, p.work.im.Logins()-n, int64(4))
+	p.work.setPassword("changed")
+	require.NoError(t, keyring.Set(keyringService, p.b.keyringUser(workB.ID), "p5"))
+	syncRoundOK(t, p.b)
+	assert.Equal(t, "changed", workPassword(t, p.b))
+	syncRoundOK(t, p.a)
+	assert.Equal(t, "changed", workPassword(t, p.a))
 }
 
 // Renaming an account on a device with its old server leaves the synced server alone.

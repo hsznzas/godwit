@@ -34,6 +34,7 @@ var (
 	// ErrAccountSyncUnsupported means the account's server cannot keep synced accounts (it is not IMAP).
 	ErrAccountSyncUnsupported = errors.New("only an IMAP account can keep the synced accounts")
 	errAccountSyncOn          = errors.New("account sync is already on")
+	errSecretsChanged         = errors.New("the account's credentials changed meanwhile")
 )
 
 const (
@@ -67,6 +68,9 @@ type accountSyncState struct {
 	Accounts int                 `json:"accounts"`
 	Problem  string              `json:"problem"`
 	Seen     map[string]syncSeen `json:"seen"`
+	// Removed are the removals this device knows of, so an old message put
+	// back does not undo them.
+	Removed map[string]int64 `json:"removed,omitempty"`
 }
 
 // syncSeen holds fingerprints (syncKey.fingerprint), never the values.
@@ -79,6 +83,14 @@ type syncSeen struct {
 	Tried     string `json:"tried"`
 	SecretsAt int64  `json:"secrets_at"`
 	Broken    bool   `json:"broken,omitempty"`
+	// Pair is what settle last looked at (pairOf), and PairAt when, unless
+	// that settled it.
+	Pair   string `json:"pair,omitempty"`
+	PairAt int64  `json:"pairAt,omitempty"`
+	// Send and Client are whether this device had those secrets: one missing
+	// now was lost, one it never had is not needed.
+	Send   bool `json:"send,omitempty"`
+	Client bool `json:"client,omitempty"`
 }
 
 // localSyncAccount is an account of this device as account sync sees it.
@@ -86,7 +98,9 @@ type localSyncAccount struct {
 	id      int64
 	config  ExportedAccount
 	secrets vaultSecrets
-	works   bool // its credentials are there and not refused
+	// receives means its credentials are there and the server takes them,
+	// works that the sending server does too.
+	receives, works bool
 }
 
 func (s *Service) accountSyncUser() string { return s.installID + "/account-sync" }
@@ -262,11 +276,22 @@ func (s *Service) eraseVault(ctx context.Context, st accountSyncState) error {
 		return err
 	}
 	defer release()
-	found, err := readVault(ctx, vault, key, st.Email)
-	if err != nil {
-		return err
+	tried := map[backend.Location]bool{}
+	for {
+		found, err := readVault(ctx, vault, key, st.Email) // the newest of them
+		if err != nil || len(found.opened) == 0 {
+			return err // locked ones are another device's, under a newer code
+		}
+		for _, at := range found.opened {
+			if tried[at] {
+				return errors.New("the server does not delete the synced accounts")
+			}
+			tried[at] = true
+		}
+		if err := vault.RemoveVault(ctx, found.opened); err != nil {
+			return err
+		}
 	}
-	return vault.RemoveVault(ctx, found.opened) // not another device's newer ones
 }
 
 func (s *Service) accountSyncSecret() (syncKey, error) {
@@ -425,7 +450,8 @@ func (s *Service) localSyncAccounts(ctx context.Context) (map[string]localSyncAc
 			return nil, err
 		}
 		out[syncEmail(acc.Email)] = localSyncAccount{id: acc.ID, config: config, secrets: secrets,
-			works: secrets.Main != "" && (acc.Status != "reauth_required" || acc.SendRefused)}
+			receives: secrets.Main != "" && (acc.Status != "reauth_required" || acc.SendRefused),
+			works:    secrets.Main != "" && acc.Status != "reauth_required"}
 	}
 	return out, nil
 }
@@ -445,8 +471,9 @@ func (s *Service) readSecrets(id int64) (v vaultSecrets, err error) {
 }
 
 // takeSecrets saves synced sign-ins as the account's own and wakes it. One the
-// server refuses becomes reauth_required as any other would.
-func (s *Service) takeSecrets(ctx context.Context, id int64, v vaultSecrets) error {
+// server refuses becomes reauth_required as any other would. errSecretsChanged:
+// they are no longer had, the ones the round read, and stay.
+func (s *Service) takeSecrets(ctx context.Context, id int64, had, v vaultSecrets) error {
 	ctx, end, err := s.begin(ctx, id) // removing the account waits, and then deletes these too
 	if err != nil {
 		return err
@@ -465,6 +492,9 @@ func (s *Service) takeSecrets(ctx context.Context, id int64, v vaultSecrets) err
 	before, err := s.readSecrets(id)
 	if err != nil {
 		return err
+	}
+	if before != had {
+		return errSecretsChanged
 	}
 	if err := s.writeSecrets(id, v); err != nil {
 		return errors.Join(fmt.Errorf("save synced credentials: %w", err), s.writeSecrets(id, before)) // never half of each
