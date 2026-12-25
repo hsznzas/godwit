@@ -1,14 +1,19 @@
 name: Build apps
 
-# Builds this copy for Mac and Windows. Run it by hand from the Actions tab,
-# or push a tag such as v1.49.0-1 to also publish the files as a release.
+# Builds this copy for Mac and Windows on every change to main, or by hand from
+# the Actions tab. A tag such as v1.49.0-1 also publishes the files as a release.
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ["v*"]
 
 permissions:
   contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
