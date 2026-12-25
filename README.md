@@ -2,6 +2,8 @@
 
 <h1 align="center">Godwit</h1>
 
+> **Modified copy.** This is not the official Godwit. See [what changed](CHANGES-FROM-UPSTREAM.md).
+
 <p align="center">An open-source, AI-native email client you can extend.<br>AI helps with your mail. Your mail stays yours.</p>
 
 <p align="center">
