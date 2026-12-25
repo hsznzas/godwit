@@ -11,6 +11,7 @@ import (
 
 	"github.com/godwit-email/godwit/core"
 	"github.com/godwit-email/godwit/core/ai"
+	"github.com/godwit-email/godwit/core/auth"
 	"github.com/godwit-email/godwit/internal/i18n"
 	"github.com/godwit-email/godwit/rpcbind"
 )
@@ -31,6 +32,15 @@ var errorKeys = []struct {
 // macOS does with one the user turned off in Login Items (#875). It is the
 // user's choice, not a fault to report.
 var ErrLoginItemOff = errors.New("open at login is off in the system's settings")
+
+// signInError is humanize for a browser sign-in to provider: Google's consent
+// page lets the user in with the box for Gmail left unticked.
+func signInError(provider string, err error) string {
+	if provider == "gmail" && errors.Is(err, auth.ErrScopeMissing) {
+		return i18n.T("onboarding.oauth.gmail_scope")
+	}
+	return humanize(err)
+}
 
 // humanize says what err means to the user; "" for a cancellation, which
 // the user asked for. An unknown error shows its own text.

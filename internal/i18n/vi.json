@@ -417,6 +417,7 @@
   "onboarding_next_server": "Kiểm tra địa chỉ máy chủ, cổng và phương thức mã hóa",
   "onboarding_note_gmail": "Nếu chưa bật Xác minh 2 bước, đã tham gia Chương trình Bảo vệ nâng cao, hoặc quản trị viên đã chặn mật khẩu ứng dụng thì không tạo được: hãy đăng nhập bằng trình duyệt.",
   "onboarding_oauth_body": "Hãy đăng nhập và cho phép Godwit đọc cũng như gửi thư; quá trình này sẽ tự động tiếp tục. Godwit nhận mã truy cập và không bao giờ thấy mật khẩu của bạn.",
+  "onboarding_oauth_gmail_scope": "Google đã đăng nhập cho bạn, nhưng ô cho phép truy cập Gmail chưa được đánh dấu. Hãy đăng nhập lại và đánh dấu ô đó trên trang của Google.",
   "onboarding_oauth_opened": "Trang đăng nhập đã mở trong trình duyệt của bạn",
   "onboarding_oauth_opening": "Đang mở trang đăng nhập…",
   "onboarding_oauth_reopen": "Mở lại trình duyệt",

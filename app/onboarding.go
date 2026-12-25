@@ -1475,7 +1475,7 @@ func (o *onboarding) oauthView() {
 	}
 	kit.Card(ui.Column(), kit.ToneOutline).Style(style.Gap(th.Space(3))).Style(style.Padding(th.Space(5))).Style(style.BorderStyle(style.Dashed)).Style(style.Align(style.Center)).Children(func() {
 		if o.oauthErr != nil {
-			kit.Alert(kit.ToneDanger, humanize(o.oauthErr), func() {
+			kit.Alert(kit.ToneDanger, signInError(o.prov.ID, o.oauthErr), func() {
 				kit.Button(i18n.T("common.retry"), kit.ButtonOpts{Variant: kit.Outline, Size: kit.SizeSm, Tone: kit.ToneDanger}).Style(style.NoShrink(true)).OnClick(live.H(o.startOAuth))
 			})
 			return

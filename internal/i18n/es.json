@@ -417,6 +417,7 @@
   "onboarding_next_server": "Comprueba la dirección del servidor, el puerto y el cifrado",
   "onboarding_note_gmail": "Sin verificación en dos pasos, en el Programa de Protección Avanzada o con las contraseñas de aplicación bloqueadas por un administrador, no puedes crear una: inicia sesión en el navegador.",
   "onboarding_oauth_body": "Inicia sesión y permite que Godwit lea y envíe correo; el proceso continuará automáticamente. Godwit recibe un token de acceso y nunca ve tu contraseña.",
+  "onboarding_oauth_gmail_scope": "Google inició tu sesión, pero la casilla que da acceso a tu Gmail no estaba marcada. Vuelve a iniciar sesión y márcala en la página de Google.",
   "onboarding_oauth_opened": "La página de inicio de sesión está abierta en tu navegador",
   "onboarding_oauth_opening": "Abriendo la página de inicio de sesión…",
   "onboarding_oauth_reopen": "Volver a abrir el navegador",

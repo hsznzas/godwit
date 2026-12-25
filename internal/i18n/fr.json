@@ -417,6 +417,7 @@
   "onboarding_next_server": "Vérifiez l’adresse du serveur, le port et le chiffrement",
   "onboarding_note_gmail": "Sans validation en deux étapes, avec le Programme Protection Avancée ou si l’administrateur a bloqué les mots de passe d’application, vous ne pouvez pas en créer : connectez-vous plutôt dans le navigateur.",
   "onboarding_oauth_body": "Connectez-vous et autorisez Godwit à lire et envoyer des e-mails ; l’opération se poursuivra automatiquement. Godwit reçoit un jeton d’accès et ne voit jamais votre mot de passe.",
+  "onboarding_oauth_gmail_scope": "Google vous a connecté, mais la case donnant accès à votre Gmail n’était pas cochée. Reconnectez-vous et cochez-la sur la page de Google.",
   "onboarding_oauth_opened": "La page de connexion est ouverte dans votre navigateur",
   "onboarding_oauth_opening": "Ouverture de la page de connexion…",
   "onboarding_oauth_reopen": "Rouvrir le navigateur",

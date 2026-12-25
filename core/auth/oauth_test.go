@@ -449,3 +449,34 @@ func TestRefreshForm(t *testing.T) {
 	_, err = auth.RefreshForm(c, cfg, nil, g3.RefreshToken)
 	assert.ErrorIs(t, err, context.Canceled)
 }
+
+// Gmail's sign-in fails if the user left the box for mail access unticked;
+// Google's address book sign-in asks for no mail.
+func TestGmailRequiresMailScope(t *testing.T) {
+	const mail = "https://mail.google.com/"
+	gmail, ok := auth.ByID("gmail")
+	require.True(t, ok)
+	assert.Contains(t, gmail.OAuth.Scopes, gmail.OAuth.RequireScope)
+	for _, c := range []struct {
+		name    string
+		cfg     auth.OAuthConfig
+		granted string
+		want    error
+	}{
+		{"mail granted", *gmail.OAuth, "openid https://www.googleapis.com/auth/userinfo.email " + mail, nil},
+		{"mail left unticked", *gmail.OAuth, "openid https://www.googleapis.com/auth/userinfo.email", auth.ErrScopeMissing},
+		{"address book only", auth.GoogleCardDAVOAuth(), "openid https://www.googleapis.com/auth/carddav", nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			srv := testoauth.Start(t)
+			srv.GrantScope(c.granted)
+			c.cfg.ClientID, c.cfg.AuthURL, c.cfg.TokenURL = testoauth.ClientID, srv.AuthURL, srv.TokenURL
+			f, err := auth.StartFlow(c.cfg, "", http.DefaultClient)
+			require.NoError(t, err)
+			t.Cleanup(f.Close)
+			ch := wait(ctx, f)
+			srv.Browse(t, f.AuthURL(), "alice@gmail.com")
+			assert.ErrorIs(t, recv(t, ch).err, c.want)
+		})
+	}
+}

@@ -832,6 +832,7 @@
   "onboarding_next_server": "Check the server address, port and encryption",
   "onboarding_note_gmail": "Without 2-Step Verification, in the Advanced Protection Program, or with app passwords blocked by an admin, you cannot create one: sign in with the browser instead.",
   "onboarding_oauth_body": "Sign in and allow Godwit to read and send mail; this continues on its own. Godwit gets an access token and never sees your password.",
+  "onboarding_oauth_gmail_scope": "Google signed you in, but the box that gives access to your Gmail was not ticked. Sign in again and tick it on Google''s page.",
   "onboarding_oauth_opened": "The sign-in page is open in your browser",
   "onboarding_oauth_opening": "Opening the sign-in page…",
   "onboarding_oauth_reopen": "Open the browser again",

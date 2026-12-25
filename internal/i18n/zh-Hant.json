@@ -417,6 +417,7 @@
   "onboarding_next_server": "檢查伺服器位址、連接埠和加密方式",
   "onboarding_note_gmail": "沒開兩步驟驗證、加入了進階保護計畫，或者管理員停用了應用程式密碼，就產生不了，改用瀏覽器登入。",
   "onboarding_oauth_body": "登入並允許 Godwit 讀寫郵件後，這裡會自動繼續。Godwit 拿到的是存取權杖，看不到你的密碼。",
+  "onboarding_oauth_gmail_scope": "Google 已登入，但沒有勾選允許存取 Gmail 的選項。請重新登入，並在 Google 的頁面上勾選它。",
   "onboarding_oauth_opened": "已在瀏覽器中開啟登入頁",
   "onboarding_oauth_opening": "正在開啟登入頁…",
   "onboarding_oauth_reopen": "重新開啟瀏覽器",

@@ -417,6 +417,7 @@
   "onboarding_next_server": "Controleer het serveradres, de poort en de versleuteling",
   "onboarding_note_gmail": "Zonder verificatie in twee stappen, in het Geavanceerde beveiligingsprogramma of als een beheerder app-wachtwoorden blokkeert, kun je er geen maken: log dan in via de browser.",
   "onboarding_oauth_body": "Log in en geef Godwit toestemming om e-mail te lezen en te versturen; dit gaat vanzelf verder. Godwit krijgt een toegangstoken en ziet nooit je wachtwoord.",
+  "onboarding_oauth_gmail_scope": "Je bent ingelogd bij Google, maar het vakje voor toegang tot je Gmail was niet aangevinkt. Log opnieuw in en vink het aan op de pagina van Google.",
   "onboarding_oauth_opened": "De inlogpagina is geopend in je browser",
   "onboarding_oauth_opening": "Inlogpagina openen…",
   "onboarding_oauth_reopen": "Browser opnieuw openen",

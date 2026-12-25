@@ -417,6 +417,7 @@
   "onboarding_next_server": "Verifique o endereço do servidor, a porta e a criptografia",
   "onboarding_note_gmail": "Sem a verificação em duas etapas, no Programa de Proteção Avançada ou com as senhas de app bloqueadas pelo administrador, não é possível criar uma: entre pelo navegador.",
   "onboarding_oauth_body": "Entre e permita que o Godwit leia e envie e-mails; o processo continuará automaticamente. O Godwit recebe um token de acesso e nunca vê sua senha.",
+  "onboarding_oauth_gmail_scope": "O Google fez seu login, mas a caixa que dá acesso ao seu Gmail não estava marcada. Faça login novamente e marque-a na página do Google.",
   "onboarding_oauth_opened": "A página de login está aberta no seu navegador",
   "onboarding_oauth_opening": "Abrindo a página de login…",
   "onboarding_oauth_reopen": "Abrir o navegador novamente",

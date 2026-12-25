@@ -417,6 +417,7 @@
   "onboarding_next_server": "检查服务器地址、端口和加密方式",
   "onboarding_note_gmail": "没开两步验证、加入了高级保护计划，或者管理员禁用了应用专用密码，就生成不了，改用浏览器登录。",
   "onboarding_oauth_body": "登录并允许 Godwit 读写邮件后，这里会自动继续。Godwit 拿到的是访问令牌，看不到你的密码。",
+  "onboarding_oauth_gmail_scope": "Google 已登录，但没有勾选允许访问 Gmail 的选项。请重新登录，并在 Google 的页面上勾选它。",
   "onboarding_oauth_opened": "已在浏览器中打开登录页",
   "onboarding_oauth_opening": "正在打开登录页…",
   "onboarding_oauth_reopen": "重新打开浏览器",

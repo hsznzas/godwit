@@ -417,6 +417,7 @@
   "onboarding_next_server": "Controlla indirizzo del server, porta e crittografia",
   "onboarding_note_gmail": "Senza la verifica in due passaggi, nel Programma di protezione avanzata o con le password per le app bloccate dall’amministratore, non puoi crearne una: accedi dal browser.",
   "onboarding_oauth_body": "Accedi e consenti a Godwit di leggere e inviare email; l’operazione proseguirà automaticamente. Godwit riceve un token di accesso e non vede mai la tua password.",
+  "onboarding_oauth_gmail_scope": "Google ha effettuato l’accesso, ma la casella che consente l’accesso a Gmail non era selezionata. Accedi di nuovo e selezionala nella pagina di Google.",
   "onboarding_oauth_opened": "La pagina di accesso è aperta nel browser",
   "onboarding_oauth_opening": "Apertura della pagina di accesso…",
   "onboarding_oauth_reopen": "Riapri il browser",

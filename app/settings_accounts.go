@@ -398,6 +398,10 @@ func (p *settingsPage) startReauth(acc core.Account, client core.OAuthClient) {
 		if err != nil {
 			delete(p.reauth, id)
 			delete(p.toGraph, id)
+			if errors.Is(err, auth.ErrScopeMissing) {
+				a.toastAs(kit.ToastError, signInError(acc.Provider, err))
+				return
+			}
 			a.toastErr(err)
 			return
 		}

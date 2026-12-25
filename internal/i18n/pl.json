@@ -422,6 +422,7 @@
   "onboarding_next_server": "Sprawdź adres serwera, port i szyfrowanie",
   "onboarding_note_gmail": "Jeśli nie masz weryfikacji dwuetapowej, korzystasz z Programu zaawansowanej ochrony lub administrator zablokował hasła aplikacji, nie utworzysz takiego hasła. Zaloguj się w przeglądarce.",
   "onboarding_oauth_body": "Zaloguj się i zezwól Godwitowi na czytanie i wysyłanie poczty; dalej wszystko dzieje się samo. Godwit otrzymuje token dostępu i nigdy nie widzi twojego hasła.",
+  "onboarding_oauth_gmail_scope": "Zalogowano przez Google, ale pole zezwalające na dostęp do Gmaila nie było zaznaczone. Zaloguj się ponownie i zaznacz je na stronie Google.",
   "onboarding_oauth_opened": "Strona logowania jest otwarta w przeglądarce",
   "onboarding_oauth_opening": "Otwieranie strony logowania…",
   "onboarding_oauth_reopen": "Otwórz przeglądarkę ponownie",

@@ -103,6 +103,8 @@ const outlookScopes = "openid email offline_access https://outlook.office.com/IM
 // PKCE with a loopback redirect). It is read when the outlook provider is built.
 var MicrosoftClientID = "13d71f3b-e47d-4cf4-a28d-25f01bae45d4"
 
+const gmailScope = "https://mail.google.com/"
+
 const neteaseHelp = "https://help.mail.163.com/" // the 163 FAQ article URL answers 400; homepage instead
 
 func tls(h string) Server   { return Server{h, 993, conn.TLS} }
@@ -118,7 +120,9 @@ func table() []Provider {
 			OAuth: &OAuthConfig{
 				AuthURL:  "https://accounts.google.com/o/oauth2/v2/auth",
 				TokenURL: "https://oauth2.googleapis.com/token",
-				Scopes:   []string{"openid", "email", "https://mail.google.com/"},
+				Scopes:   []string{"openid", "email", gmailScope},
+				// Google's consent page may leave mail access to a box the user can miss.
+				RequireScope: gmailScope,
 				// offline: a refresh token; consent: one again on every sign-in, not only the first
 				AuthParams: map[string]string{"access_type": "offline", "prompt": "select_account consent"},
 				// Mozilla's for Thunderbird (comm-central's OAuth2Providers.sys.mjs), verified for mail.google.com.

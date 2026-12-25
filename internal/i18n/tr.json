@@ -417,6 +417,7 @@
   "onboarding_next_server": "Sunucu adresini, bağlantı noktasını ve şifrelemeyi kontrol edin",
   "onboarding_note_gmail": "2 Adımlı Doğrulama kapalıysa, Gelişmiş Koruma Programı’ndaysanız veya yönetici uygulama şifrelerini engellediyse oluşturamazsınız: tarayıcıyla oturum açın.",
   "onboarding_oauth_body": "Oturum açın ve Godwit’in e-postaları okuyup göndermesine izin verin; işlem kendiliğinden devam eder. Godwit bir erişim belirteci alır ve parolanızı asla görmez.",
+  "onboarding_oauth_gmail_scope": "Google oturumunuzu açtı ancak Gmail erişimi veren kutu işaretlenmemişti. Yeniden oturum açın ve Google sayfasında kutuyu işaretleyin.",
   "onboarding_oauth_opened": "Oturum açma sayfası tarayıcınızda açıldı",
   "onboarding_oauth_opening": "Oturum açma sayfası açılıyor…",
   "onboarding_oauth_reopen": "Tarayıcıyı tekrar aç",

@@ -712,6 +712,29 @@ func TestOnboardingPublicClient(t *testing.T) {
 	})
 }
 
+// A sign-in without mail access says which box to tick, and tries again.
+func TestOnboardingGmailScopeMissing(t *testing.T) {
+	h, _ := withAccount(t)
+	fo := &fakeOAuth{flows: map[string]chan flowResult{}}
+	h.app.oauth = fo
+	live.Bump()
+	h.app.openAddAccount()
+	live.Bump()
+	h.click("Gmail")
+	h.fill("邮箱地址", "me@gmail.com")
+	h.click("浏览器登录")
+	h.click("Thunderbird 的公开客户端")
+	h.click("在浏览器中登录")
+	begun := func(n int) func() bool {
+		return func() bool { fo.mu.Lock(); defer fo.mu.Unlock(); return len(fo.clients) == n }
+	}
+	h.until("the sign-in", begun(1))
+	fo.fail("f1", auth.ErrScopeMissing)
+	h.see(i18n.T("onboarding.oauth.gmail_scope"))
+	h.click("重试")
+	h.until("the second sign-in", begun(2))
+}
+
 func TestAddAccountSheet(t *testing.T) {
 	plaintext(t)
 	h, _ := withAccount(t)

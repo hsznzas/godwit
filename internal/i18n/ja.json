@@ -417,6 +417,7 @@
   "onboarding_next_server": "サーバーアドレス、ポート、暗号化方式を確認してください",
   "onboarding_note_gmail": "2 段階認証プロセスがオフ、高度な保護機能プログラムに登録済み、または管理者がアプリ パスワードを無効にしている場合は作成できません。ブラウザでサインインしてください。",
   "onboarding_oauth_body": "サインインして Godwit にメールの読み書きを許可すると、自動的に続行します。Godwit はアクセストークンのみを受け取り、パスワードを見ることはありません。",
+  "onboarding_oauth_gmail_scope": "Google へのサインインはできましたが、Gmail へのアクセスを許可するチェックボックスがオンになっていませんでした。もう一度サインインし、Google のページでオンにしてください。",
   "onboarding_oauth_opened": "ブラウザでサインインページを開きました",
   "onboarding_oauth_opening": "サインインページを開いています…",
   "onboarding_oauth_reopen": "ブラウザをもう一度開く",

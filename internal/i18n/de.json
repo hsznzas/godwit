@@ -422,6 +422,7 @@
   "onboarding_next_server": "Prüfe Serveradresse, Port und Verschlüsselung",
   "onboarding_note_gmail": "Ohne Bestätigung in zwei Schritten, im Erweiterten Sicherheitsprogramm oder wenn ein Admin App-Passwörter gesperrt hat, kannst du keins erstellen: Melde dich stattdessen im Browser an.",
   "onboarding_oauth_body": "Melde dich an und erlaube Godwit das Lesen und Senden von E-Mails; dieser Vorgang setzt sich automatisch fort. Godwit erhält ein Zugriffstoken und sieht dein Passwort nie.",
+  "onboarding_oauth_gmail_scope": "Google hat dich angemeldet, aber das Kästchen für den Zugriff auf dein Gmail war nicht angekreuzt. Melde dich erneut an und kreuze es auf der Google-Seite an.",
   "onboarding_oauth_opened": "Die Anmeldeseite ist in deinem Browser geöffnet",
   "onboarding_oauth_opening": "Anmeldeseite wird geöffnet…",
   "onboarding_oauth_reopen": "Browser erneut öffnen",
