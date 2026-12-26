@@ -244,6 +244,7 @@ type signInBanner struct {
 	win                       *mygo.Window
 	timer                     *time.Timer
 	failed, copied, hovered   bool
+	held                      bool // came while Godwit was in front: the countdown waits until it no longer is
 	lingered                  bool // the countdown found the pointer on the banner (dismissSignInBanner)
 	dragging, snapped, atHome bool
 	pressing, onButton        bool           // the pointer is down on the banner; it is over the button
@@ -459,6 +460,13 @@ func (p *platform) dismissSignInBanner(b *signInBanner, onMain func(func())) {
 		case !b.copied && b.lingered:
 			b.lingered = false
 			b.timer.Reset(12 * time.Second)
+		case !b.copied && b.held:
+			// The code is for another app: it stays until the user is there.
+			if b.held = p.uiInFront != nil && p.uiInFront(); b.held {
+				b.timer.Reset(time.Second)
+			} else {
+				b.timer.Reset(12 * time.Second)
+			}
 		default:
 			p.ShowSignInCode(nil)
 		}
@@ -485,7 +493,7 @@ func (p *platform) ShowSignInCode(code *core.SignInCode) {
 	if code == nil || p.tray == nil || !freshSignInCode(*code, time.Now()) {
 		return
 	}
-	b := &signInBanner{code: *code}
+	b := &signInBanner{code: *code, held: p.uiInFront != nil && p.uiInFront()}
 	b.win = mygo.NewFlyout(mygo.FlyoutOptions{Tray: p.tray, Placement: mygo.PlacementBottomEnd,
 		Width: codeBannerWidth, Height: codeBannerHeight, Hidden: true, Shadow: true, Content: ui.View(func() {
 			p.signInCodeView(b)

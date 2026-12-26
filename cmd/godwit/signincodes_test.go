@@ -367,3 +367,42 @@ func TestBackendTrayMenuAndHeadlessBannerDismiss(t *testing.T) {
 		t.Fatalf("codeBanner was not cleared: %+v", p.codeBanner)
 	}
 }
+
+// A code that came while Godwit was in front keeps its banner until the user
+// goes to another app, then for one countdown; one that came while Godwit was
+// behind goes when its countdown ends, wherever the user is.
+func TestSignInBannerWaitsForTheUserToLeave(t *testing.T) {
+	front := true
+	p := &platform{uiInFront: func() bool { return front }}
+	end := func(b *signInBanner) { p.dismissSignInBanner(b, func(f func()) { f() }) }
+	banner := func(held bool) *signInBanner {
+		b := &signInBanner{code: core.SignInCode{MessageID: 9, Code: "654321"}, held: held, timer: time.NewTimer(time.Hour)}
+		t.Cleanup(func() { b.timer.Stop() })
+		p.codeBanner = b
+		return b
+	}
+
+	b := banner(true)
+	for range 3 {
+		if end(b); p.codeBanner != b {
+			t.Fatal("the banner went while Godwit was in front")
+		}
+	}
+	front = false
+	if end(b); p.codeBanner != b {
+		t.Fatal("the banner went as the user left Godwit")
+	}
+	if end(b); p.codeBanner != nil {
+		t.Fatal("the banner stayed after its countdown in the other app")
+	}
+
+	front = true
+	b = banner(true)
+	b.copied = true
+	if end(b); p.codeBanner != nil {
+		t.Fatal("the banner stayed after its code was copied")
+	}
+	if end(banner(false)); p.codeBanner != nil {
+		t.Fatal("a banner from the background stayed on in Godwit")
+	}
+}

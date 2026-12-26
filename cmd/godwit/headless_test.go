@@ -1251,7 +1251,7 @@ func TestHeadlessTraySignInCodesAndBanner(t *testing.T) {
 		t.Fatalf("duplicate notification sent when banner shown: %+v", notes)
 	}
 
-	// 2. UI in foreground suppresses banner (and notifications) while still updating tray submenu.
+	// 2. UI in foreground shows the banner too, once, and still suppresses notifications.
 	uiClient, err := rpc.Dial(dir, rpc.RoleUI, "ui-test", rpcbind.NewCodec())
 	if err != nil {
 		t.Fatalf("Dial RoleUI: %v", err)
@@ -1266,11 +1266,15 @@ func TestHeadlessTraySignInCodesAndBanner(t *testing.T) {
 		codes, ok := sink.LastCodes()
 		return ok && len(codes) == 2 && codes[0].Code == "739104"
 	})
-	for _, b := range sink.Banners()[bannersBefore:] {
-		if b != nil {
-			t.Fatalf("banner shown while UIForeground()=true: %+v", b)
+	shown := func() (n int) {
+		for _, b := range sink.Banners()[bannersBefore:] {
+			if b != nil && b.Code == "739104" {
+				n++
+			}
 		}
+		return n
 	}
+	waitCond(t, "banner shown while UIForeground()=true", func() bool { return shown() == 1 })
 	clk.Advance(app.NotifyWait)
 	time.Sleep(80 * time.Millisecond)
 	if notes := sink.Notes(); len(notes) != 0 {
@@ -1281,6 +1285,11 @@ func TestHeadlessTraySignInCodesAndBanner(t *testing.T) {
 	// no banner is shown, and an ordinary generic notification is sent instead.
 	if err := uiClient.Call(ctx, "SetUIForeground", nil, false); err != nil {
 		t.Fatalf("SetUIForeground(false): %v", err)
+	}
+	clk.Advance(30 * time.Second) // the tray reads its codes again
+	time.Sleep(80 * time.Millisecond)
+	if n := shown(); n != 1 {
+		t.Fatalf("the code was offered %d times, want once", n)
 	}
 	var st core.Settings
 	if err := c.Call(ctx, "GetSettings", &st); err != nil {

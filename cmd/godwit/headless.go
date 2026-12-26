@@ -94,7 +94,7 @@ func mygoHeadlessDesktop() *headlessDesktop {
 		post:       mygo.RunOnMain,
 		newPlatform: func(dir string, s *core.Service) headlessPlatform {
 			svc, dataDir = s, dir
-			plat = &platform{dataDir: dir, svc: s}
+			plat = &platform{dataDir: dir, svc: s, uiInFront: s.UIForeground}
 			return plat
 		},
 		run: func(ctx context.Context, ready func(stop func())) (bool, error) {
@@ -1150,8 +1150,10 @@ func (t *backendTray) recheckCode(id int64) {
 	})
 }
 
+// applyCodes shows the newest code's banner, also while Godwit's window is in
+// front: the code is typed elsewhere, and the banner waits for the user to go
+// there (dismissSignInBanner).
 func (t *backendTray) applyCodes(codes []core.SignInCode) {
-	fg := t.svc.UIForeground()
 	var candidate *core.SignInCode
 	for i := range codes {
 		if !t.settings.NotifyNewMailDisabledAccounts[codes[i].AccountID] {
@@ -1160,7 +1162,7 @@ func (t *backendTray) applyCodes(codes []core.SignInCode) {
 		}
 	}
 	// A code is offered once, when first seen: turning alerts back on must not replay it.
-	if candidate != nil && (t.codesReady || !candidate.ReceivedAt.Before(t.codesStarted)) && !fg &&
+	if candidate != nil && (t.codesReady || !candidate.ReceivedAt.Before(t.codesStarted)) &&
 		t.settings.NotifyNewMail && t.settings.NotifyPreview && t.plat.SignInCodeBannerSupported() &&
 		!slices.ContainsFunc(t.codes, func(old core.SignInCode) bool { return old.MessageID == candidate.MessageID }) &&
 		(t.claimAlert == nil || t.claimAlert(candidate.MessageID)) {
@@ -1169,7 +1171,7 @@ func (t *backendTray) applyCodes(codes []core.SignInCode) {
 	}
 	t.codes, t.codesReady = codes, true
 	t.plat.SetSignInCodes(codes)
-	if !t.settings.NotifyNewMail || !t.settings.NotifyPreview || candidate == nil || fg || t.settings.NotifyNewMailDisabledAccounts[t.bannerAccount] {
+	if !t.settings.NotifyNewMail || !t.settings.NotifyPreview || candidate == nil || t.settings.NotifyNewMailDisabledAccounts[t.bannerAccount] {
 		t.plat.ShowSignInCode(nil)
 		t.bannerAccount = 0
 	}

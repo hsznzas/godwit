@@ -57,6 +57,7 @@ type platform struct {
 	signInCodes    []core.SignInCode
 	codeIcons      map[int64]*mygo.MenuIcon // recent codes' menu icons by message; UI thread
 	codeBanner     *signInBanner
+	uiInFront      func() bool // whether Godwit's window is in front; nil in the interface, which shows no banner
 	updateTray     func()
 	setTrayVisible func(visible bool)
 	trayAppearance string
