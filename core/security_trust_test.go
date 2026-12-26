@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -116,6 +117,19 @@ func TestTrustTakenBackScansContent(t *testing.T) {
 	require.Equal(t, gomail.ReasonTrusted, e.reason(id))
 	e.trust(nil)
 	require.Equal(t, "ai_fraud", e.reason(id))
+}
+
+// A model that does not answer leaves no old warning behind.
+func TestOldWarningGoesWhileTheModelFails(t *testing.T) {
+	e := trustEnv{t, newLabelService(t, "", "de")}
+	id := e.mail("sara@acme.com", workspace, "warning", "auth_failed")
+	enableSecurity(t, e.s)
+	e.s.securityJudge = func(context.Context) (ai.Judge, error) { return nil, errors.New("no model") }
+	_, err := e.s.scanSecurityBatch(t.Context())
+	require.Error(t, err)
+	msg, err := e.s.GetMessage(t.Context(), id, false)
+	require.NoError(t, err)
+	require.NotEqual(t, gomail.SecurityFraud, msg.Security.Status)
 }
 
 func TestTrustsMore(t *testing.T) {

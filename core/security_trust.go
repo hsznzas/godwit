@@ -67,8 +67,9 @@ func (s *Service) requeueVerdicts(ctx context.Context, trusted map[string]string
 		return err
 	}
 	for batch := range slices.Chunk(found, 100) {
-		// The same condition again: a verdict given since the read stays.
-		if _, err := s.db.Execute(ctx, "UPDATE messages SET security_scanned_at = 0 WHERE id IN ("+placeholders(len(batch))+") AND "+cond, batch...); err != nil {
+		// The same condition again: a verdict given since the read stays. The
+		// old one goes at once, as the scan writes none while the model fails.
+		if _, err := s.db.Execute(ctx, "UPDATE messages SET security_scanned_at = 0, security_status = NULL, security_reason = NULL WHERE id IN ("+placeholders(len(batch))+") AND "+cond, batch...); err != nil {
 			return err
 		}
 	}
