@@ -167,3 +167,19 @@ func TestBackOff(t *testing.T) {
 		}
 	}
 }
+
+// OnBusy hears of a back-off that Serial waits out unseen.
+func TestSerialTellsOnBusy(t *testing.T) {
+	var told []time.Duration
+	ctx := OnBusy(t.Context(), func(d time.Duration) { told = append(told, d) })
+	tries := 0
+	err := Serial(ctx, "https://on-busy.example\x00a", func(context.Context, time.Duration) error { return nil }, func() error {
+		if tries++; tries == 1 {
+			return &BusyError{BackOff: 7 * time.Second}
+		}
+		return nil
+	})
+	if err != nil || len(told) != 1 || told[0] != 7*time.Second {
+		t.Fatalf("Serial = %v, told %v", err, told)
+	}
+}

@@ -83,6 +83,7 @@ type worker struct {
 	send   chan struct{} // deadlines and enqueue wake the independent sender
 	full   atomic.Bool   // 全量请求不随普通唤醒被节流消费而丢失。
 	redial atomic.Bool   // server, protocol, or credentials changed: tear down Watch and re-dial
+	poll   quickPoll     // of an account whose server cannot push
 	fullAt atomic.Int64  // when a sync of every folder last ended, Unix nanoseconds; 0 for none yet
 	// due is when each source wants a sync, zero for none; stopTimer stops the
 	// timer set for the earliest, nil if none. Under workersMu.
@@ -283,7 +284,7 @@ func (s *Service) armWorker(id int64, w *worker) {
 
 func (s *Service) runWorker(ctx context.Context, id int64, w *worker) {
 	wake := w.wake
-	var aw accountWatch
+	aw := accountWatch{quick: &w.poll}
 	defer aw.close()
 	var delay, pace time.Duration
 	var only []backend.FolderRef // what the last server change touched; nil for a full round
@@ -358,7 +359,7 @@ func (s *Service) runWorker(ctx context.Context, id int64, w *worker) {
 			continue
 		}
 		aw.reset()
-		delay = syncRetryDelay(delay, poll)
+		delay = max(syncRetryDelay(delay, poll), busyBackOff(err))
 		if !waitOrWake(ctx, delay, nil) { // a wake stays pending until the backoff is over
 			return
 		}
@@ -486,12 +487,14 @@ type accountWatch struct {
 	anywhere bool
 	active   bool
 	poll     time.Duration
+	quick    *quickPoll // the worker's
 	expires  time.Time
 }
 
 func (aw *accountWatch) reset() {
 	aw.close()
 	aw.poll = 0
+	aw.quick.quick = false
 	aw.expires = time.Time{}
 }
 
@@ -608,6 +611,7 @@ func (aw *accountWatch) start(ctx context.Context, s *Service, id int64, fullBy 
 			release()
 			return 0, s.workerFailed(ctx, id, err)
 		}
+		aw.quick.every = 0
 		if !errors.Is(err, backend.ErrUnsupported) {
 			// It cannot watch this round (a proxy that drops the event stream, say):
 			// still sync, and poll as for a server that cannot push.
@@ -620,6 +624,7 @@ func (aw *accountWatch) start(ctx context.Context, s *Service, id int64, fullBy 
 		}
 		if errors.Is(err, backend.ErrUnsupported) {
 			aw.poll = d.PollInterval // the backend contract holds it above 0
+			aw.quick.every = d.QuickPoll
 			aw.expires = time.Now().Add(watchMaxAge)
 		}
 		return d.PollInterval, nil
@@ -664,7 +669,10 @@ func (s *Service) syncRound(ctx context.Context, id int64, aw *accountWatch, wak
 		default:
 		}
 	}
-	if err := s.syncNow(ctx, id, false, only); err != nil {
+	if only == nil {
+		aw.quick.quick = false // widened to a full round, which the next regular one follows
+	}
+	if err := s.syncNow(conn.OnBusy(ctx, aw.quick.busy), id, false, only); err != nil {
 		return false, nil, err // syncNow announced it
 	}
 	if afterWorkerSync != nil {
@@ -691,14 +699,7 @@ func (s *Service) syncRound(ctx context.Context, id int64, aw *accountWatch, wak
 		}
 		return false, nil, nil
 	}
-	t := time.NewTimer(poll)
-	defer t.Stop()
-	select {
-	case <-t.C:
-	case <-wake:
-	case <-ctx.Done():
-	}
-	return false, nil, nil
+	return false, s.awaitPoll(ctx, id, aw.quick, poll, wake), nil
 }
 
 // workerFailed announces a failure outside SyncNow, unless the worker is stopping.

@@ -177,6 +177,7 @@ type Service struct {
 
 	uiMu       sync.Mutex              // connected RoleUI sessions and in-process UI state
 	uiSessions map[*uiSession]struct{} // live RoleUI connections (WithUISession)
+	uiLeftAt   time.Time               // when the window last left the front (quickPolling)
 	quitStop   func()                  // the tray's 退出并停止收信 waiting for the interface to quit (StopWhenUIQuits)
 
 	callsMu     sync.Mutex

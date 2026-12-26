@@ -43,6 +43,7 @@ func (s *Service) removeUISession(sess *uiSession) {
 	prevFG := s.uiForegroundLocked()
 	delete(s.uiSessions, sess)
 	nextFG := s.uiForegroundLocked()
+	s.uiMovedLocked(prevFG)
 	var stop func()
 	if len(s.uiSessions) == 0 {
 		stop, s.quitStop = s.quitStop, nil // the tray's 退出并停止收信: the interface has quit
@@ -72,6 +73,17 @@ func (s *Service) removeUISession(sess *uiSession) {
 	s.uiMu.Lock()
 	s.applyUIBackgroundSyncLocked(st, focusCatchUp)
 	s.uiMu.Unlock()
+}
+
+// uiMovedLocked notes a change of whether a window is in front, was before
+// it, for polled accounts (quickPolling); uiMu is held.
+func (s *Service) uiMovedLocked(was bool) {
+	switch fg := s.uiForegroundLocked(); {
+	case was && !fg:
+		s.uiLeftAt = time.Now()
+	case !was && fg:
+		s.wakeSlowPolls()
+	}
 }
 
 // applyUIBackgroundSync is applyUIBackgroundSyncLocked for a change of 后台同步:
@@ -231,7 +243,9 @@ func (s *Service) SetUIForeground(ctx context.Context, on bool) error {
 	if on {
 		s.wakeExternal() // checked less often with no window in front; its check waits for uiMu
 	}
+	was := s.uiForegroundLocked()
 	sess.foreground = on // not a cancel of the tray's quit: its prompt shows the window (CancelTrayQuit)
+	s.uiMovedLocked(was)
 	s.applyUIBackgroundSyncLocked(st, focusCatchUp)
 	return nil
 }

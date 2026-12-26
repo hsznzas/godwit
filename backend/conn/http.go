@@ -206,6 +206,14 @@ func BackOff(err error, try int) (time.Duration, bool) {
 	return min(time.Second<<try, MaxBackOff), true
 }
 
+type busyKey struct{}
+
+// OnBusy is ctx whose requests call busy each time the server asks to slow
+// down, with how long: Serial waits it out unseen otherwise.
+func OnBusy(ctx context.Context, busy func(time.Duration)) context.Context {
+	return context.WithValue(ctx, busyKey{}, busy)
+}
+
 // Serial calls try for account, one call per account at a time, back-off
 // waits included, so an account stays under the server's concurrency limit
 // and stops while it is busy. It sends again after a *BusyError, waiting it
@@ -224,6 +232,9 @@ func Serial(ctx context.Context, account string, wait func(context.Context, time
 		d, ok := BackOff(err, n)
 		if !ok {
 			return err
+		}
+		if busy, ok := ctx.Value(busyKey{}).(func(time.Duration)); ok {
+			busy(d)
 		}
 		if err := wait(ctx, d); err != nil {
 			return fmt.Errorf("%s: waiting out the server's back-off: %w", serverOf(account), err)

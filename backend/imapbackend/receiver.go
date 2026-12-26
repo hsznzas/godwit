@@ -19,6 +19,10 @@ import (
 // Tests lower it.
 var PollInterval = 5 * time.Minute
 
+// QuickPoll is how often its inbox is checked while the user is around. Each
+// check signs in anew, and a server may lock out an account that does so often.
+var QuickPoll = time.Minute
+
 const (
 	// idleRestart ends and restarts a Watch's IDLE before servers drop it
 	// (RFC 2177 asks for at least every 29 minutes).
@@ -391,7 +395,7 @@ func describe(caps imap.CapSet) backend.Description {
 		return no(reason)
 	}
 	gmail := caps.Has(GmailFeature)
-	d := backend.Description{Identity: backend.IdentityLocation, PollInterval: PollInterval, Features: map[backend.Feature]backend.Support{
+	d := backend.Description{Identity: backend.IdentityLocation, PollInterval: PollInterval, QuickPoll: QuickPoll, Features: map[backend.Feature]backend.Support{
 		// Without MOVE a move is COPY, \Deleted and UID EXPUNGE, which needs
 		// UIDPLUS; on Gmail it is label writes.
 		backend.FeatureMove:             either(caps.Has(imap.CapMove) || caps.Has(imap.CapUIDPlus) || gmail, "imap.no_move"),

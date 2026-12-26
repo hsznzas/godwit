@@ -49,7 +49,7 @@ const (
 )
 
 var description = func() backend.Description {
-	d := backend.Description{Features: map[backend.Feature]backend.Support{}, Identity: backend.IdentityStable, PollInterval: time.Minute}
+	d := backend.Description{Features: map[backend.Feature]backend.Support{}, Identity: backend.IdentityStable, PollInterval: time.Minute, QuickPoll: 20 * time.Second}
 	for _, f := range backend.AllFeatures {
 		d.Features[f] = backend.Support{Level: backend.LevelSupported}
 	}
@@ -100,7 +100,8 @@ func (r *Receiver) Check(ctx context.Context) (backend.CheckResult, error) {
 }
 
 // Watch implements backend.Receiver: desktop clients cannot receive Graph
-// webhooks, so core polls every PollInterval (1 minute).
+// webhooks, so core polls every PollInterval (1 minute), and the inbox every
+// QuickPoll while the user is around.
 func (r *Receiver) Watch(context.Context, func([]backend.FolderRef)) error {
 	return backend.ErrUnsupported
 }

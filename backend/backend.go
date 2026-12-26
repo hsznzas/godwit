@@ -499,6 +499,9 @@ type Description struct {
 	Features     map[Feature]Support // one entry for each of AllFeatures
 	Identity     Identity
 	PollInterval time.Duration // how often to sync when not woken by Watch
+	// QuickPoll is how often the inbox may also be checked in between while
+	// the user is around, when Watch cannot push; 0 is never.
+	QuickPoll time.Duration
 }
 
 // CheckResult is the add-account check's finding.
