@@ -19,11 +19,18 @@ func TestAccountOutOfAllInboxes(t *testing.T) {
 	}
 	p := h.app.mail
 	h.waitMail("both accounts", func() bool { return len(h.items()) == 2 && p.inboxUnread() == 2 })
-	for _, it := range h.items() { // each row says whose it is
-		if got := p.rowAccount(it); "To "+got != it.Subject {
-			t.Errorf("%q is named %q", it.Subject, got)
+	named := func() {
+		t.Helper()
+		for _, it := range h.items() { // each row says whose it is
+			if got := p.rowAccount(it); "To "+got != it.Subject {
+				t.Errorf("%q is named %q", it.Subject, got)
+			}
 		}
 	}
+	named()
+	h.setLayout(func(st *core.Settings) { st.ThreadView = false })
+	h.waitMail("message rows", func() bool { return len(h.items()) == 2 && !h.items()[0].Thread })
+	named()
 	h.openSettings(accountRoute(accs[1].ID))
 	h.click(i18n.T("settings.unified"))
 	h.until("saved", func() bool {
