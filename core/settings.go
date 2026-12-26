@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/mail"
 	"regexp"
 	"slices"
@@ -194,6 +195,10 @@ type Settings struct {
 	// QuietSenders is the user's own word on a sender, by address key: true
 	// makes its inbox rows quiet, false keeps them at full size.
 	QuietSenders map[string]bool `json:",omitempty"`
+	// TrustedSenders is who the user trusts despite a security warning, an
+	// address or "@domain" (gomail.TrustDomainKey), each with the evidence its
+	// mail was trusted on (gomail.TrustedBy).
+	TrustedSenders map[string]string `json:",omitempty"`
 	// ReaderWidth is how wide the reading column may grow: ReaderWidthNormal (the
 	// default; "" too), ReaderWidthWide or ReaderWidthFull.
 	ReaderWidth string
@@ -260,11 +265,12 @@ type Settings struct {
 	// 5 once the LightBackground switch became BackgroundSync; 6 once the
 	// KeepInBackground switch became BackgroundReceive; 7 once the default
 	// Density "compact" was renamed "standard"; 8 once the Summary switch
-	// became SummaryMode.
+	// became SummaryMode; 9 once folding quoted text (CollapseQuotes) became
+	// the default, turned on in settings stored before.
 	SettingsVersion int
 }
 
-const settingsVersion = 8
+const settingsVersion = 9
 
 // chineseScriptTag is the script tag a region-tagged Chinese setting became
 // in settings version 4.
@@ -369,7 +375,7 @@ const (
 
 func defaultSettings() Settings {
 	return Settings{Theme: "system", Density: "standard", DarkTheme: DefaultDarkTheme, FontSize: 14, SettingsVersion: settingsVersion, ReplyLanguage: "match", RemoteImages: "auto",
-		BackgroundReceive: BackgroundReceiveUntilQuit, ShowTrayIcon: true, UnreadOnAppIcon: true, NotifyNewMail: true, NotifyPreview: true, ThreadView: true, BackgroundSync: BackgroundSyncInbox,
+		BackgroundReceive: BackgroundReceiveUntilQuit, ShowTrayIcon: true, UnreadOnAppIcon: true, NotifyNewMail: true, NotifyPreview: true, ThreadView: true, CollapseQuotes: true, BackgroundSync: BackgroundSyncInbox,
 		ThreadCollapse: true, ThreadCollapseThreshold: DefaultThreadCollapse, AutoLabel: true, LabelDisplay: LabelDisplayBoth, JudgeThreshold: 0.8,
 		MCPSend: MCPSendConfirm, MCPHTTPPort: DefaultMCPHTTPPort, SummaryMode: SummaryOff, Masking: true, MaskCategories: defaultMaskCategories(),
 		SecurityWarnings: true, VerifiedBadge: true, SecurityAI: false, ProxyMode: ProxySystem,
@@ -390,6 +396,8 @@ func (st Settings) validate(kept []mask.Rule) error {
 		return false
 	}
 	switch {
+	case len(st.TrustedSenders) > MaxTrustedSenders:
+		return fmt.Errorf("at most %d senders can be trusted", MaxTrustedSenders)
 	case !in(st.TrayIconAppearance, "", "light", "dark", "color"):
 		return fmt.Errorf("invalid tray icon appearance %q", st.TrayIconAppearance)
 	case !in(st.Theme, "system", "light", "dark"):
@@ -554,6 +562,9 @@ func (s *Service) storedSettings(ctx context.Context) (Settings, error) {
 	if stored.SettingsVersion < 8 && stored.Summary != nil && *stored.Summary {
 		st.SummaryMode = SummaryOpen
 	}
+	if stored.SettingsVersion < 9 {
+		st.CollapseQuotes = true
+	}
 	if st.SummaryMode == SummaryArrive && !SummaryOnArrival { // chosen while it was offered: the level short of background reading
 		st.SummaryMode = SummaryOpen
 	}
@@ -663,7 +674,7 @@ func (s *Service) SetSettings(ctx context.Context, st Settings) (Settings, error
 		}
 		stmts = append(stmts, c)
 	}
-	if e, ok := apiAudit(ctx, "SetSettings", 0); ok && (mcpSendRank(st.MCPSend) > mcpSendRank(stored.MCPSend) || aiDeleteRank(st.AIDelete) > aiDeleteRank(stored.AIDelete) || holdDays(st) < holdDays(stored) || arrive || st.MCPHTTP && !stored.MCPHTTP) {
+	if e, ok := apiAudit(ctx, "SetSettings", 0); ok && (mcpSendRank(st.MCPSend) > mcpSendRank(stored.MCPSend) || aiDeleteRank(st.AIDelete) > aiDeleteRank(stored.AIDelete) || holdDays(st) < holdDays(stored) || arrive || st.MCPHTTP && !stored.MCPHTTP || trustsMore(st, stored)) {
 		stmts = append(stmts, gateway.Audit(e, s.secrets.Redact))
 	}
 	if _, err := s.db.Transaction(ctx, stmts); err != nil {
@@ -700,6 +711,9 @@ func (s *Service) SetSettings(ctx context.Context, st Settings) (Settings, error
 	}
 	if securityOn(st) && (!securityOn(stored) || st.SecurityAI && !stored.SecurityAI) {
 		s.wakeSecurityScanner()
+	}
+	if !maps.Equal(st.TrustedSenders, stored.TrustedSenders) {
+		s.wakeSecurityScanner() // requeueVerdicts
 	}
 	if arrive {
 		s.wakeSummarizer()

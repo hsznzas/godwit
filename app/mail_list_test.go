@@ -21,6 +21,7 @@ import (
 	gomail "github.com/godwit-email/godwit/core/mail"
 	"github.com/godwit-email/godwit/internal/i18n"
 	"github.com/godwit-email/godwit/internal/live"
+	"github.com/godwit-email/godwit/internal/theme"
 )
 
 // mailHarness is a harness with an account per email, on the mail page.
@@ -1703,8 +1704,8 @@ func TestUnifiedInboxInitialSyncing(t *testing.T) {
 }
 
 // List row avatars align to the same 16 px left visual axis as the list header
-// ("今天"), with the unread dot pinned as a badge on the avatar's top-left corner
-// without shifting the avatar or text when marked read.
+// ("今天"), with the unread dot at the row's right edge, without shifting the
+// avatar or text when marked read.
 func TestMailListAvatarAlignsWithHeader(t *testing.T) {
 	h, accs := mailHarness(t, []coretest.Option{coretest.WithoutAutoSync()}, "alice@example.com")
 	base := h.clock.Now()
@@ -1731,9 +1732,17 @@ func TestMailListAvatarAlignsWithHeader(t *testing.T) {
 	if math.Abs(float64(avatarX-today.X)) > 1 {
 		t.Fatalf("avatar left X = %.1f, group heading X = %.1f (who.X=%.1f): want aligned to 16 px axis", avatarX, today.X, who.X)
 	}
-	// Unread badge (12 px outer with 2 px ring) pins at (-5, -5) relative to avatar corner.
-	if math.Abs(float64(dot.X-(avatarX-5))) > 1 {
-		t.Fatalf("unread dot X = %.1f, want %.1f (corner badge on avatar at %.1f)", dot.X, avatarX-5, avatarX)
+	// The dot is at the row's right edge, past the time, and halfway down it.
+	when, ok := h.tt.Find(rowTime(h.clock.Now(), h.items()[0].Date))
+	if !ok {
+		t.Fatalf("missing time: %q", h.tt.Texts())
+	}
+	if gap := dot.X - (when.X + when.W); gap < 0 || gap > theme.RowDotGutter {
+		t.Fatalf("unread dot at %v, time at %v: want it just past the time", dot, when)
+	}
+	text, _ := h.tt.Find("verify identity")
+	if middle := (who.Y + text.Y + text.H) / 2; math.Abs(float64(dot.Center().Y-middle)) > 1.5 {
+		t.Fatalf("unread dot at %v, want its middle at %.1f", dot, middle)
 	}
 	center := dot.Center()
 	if px := h.tt.Image().RGBAAt(int(center.X), int(center.Y)); px.B <= px.R || px.B <= px.G {

@@ -3013,5 +3013,16 @@
   "settings_quiet_rows": "Sade satırlar",
   "settings_quiet_rows_help": "Bültenler ve otomatik bildirimler tek soluk satır kaplar. Ödemeler her zaman büyük kalır",
   "cleanup_protect_payment": "Ödemeler, faturalar ve makbuzlar: yalnızca arşivlenir, silinmez",
-  "mcp_cleanup_protected_payment": "Korunuyor: ödeme, yalnızca arşivlenir"
+  "mcp_cleanup_protected_payment": "Korunuyor: ödeme, yalnızca arşivlenir",
+  "mail_security_trust": "{arg1} adresine her zaman güven",
+  "mail_security_trust_domain": "{arg1} adresindeki herkese her zaman güven",
+  "mail_security_untrust": "{arg1} için güveni kaldır",
+  "mail_security_trusted": "{arg1} artık güvenilir",
+  "mail_security_untrusted": "{arg1} artık güvenilir değil",
+  "reader_security_trusted_badge": "Güvendiğiniz gönderici",
+  "reader_security_trusted_desc": "Bu göndericiye güveniyorsunuz ve bu e-posta, güvendiğiniz e-postayla aynı imzayı taşıyor.",
+  "settings_security_trusted": "Güvenilen göndericiler",
+  "settings_security_trusted_help": "E-postaları aynı imzayı taşıdığı sürece uyarı göstermez. Sahte olanlar yine uyarır",
+  "settings_security_trusted_domain": "Bu alan adındaki herkes",
+  "settings_security_trusted_remove": "Kaldır"
 }

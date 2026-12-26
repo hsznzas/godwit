@@ -3013,5 +3013,16 @@
   "settings_quiet_rows": "간략한 행",
   "settings_quiet_rows_help": "뉴스레터와 자동 알림을 흐린 한 줄로 표시합니다. 결제 메일은 항상 크게 표시됩니다",
   "cleanup_protect_payment": "결제, 청구서, 영수증: 보관만 하고 삭제하지 않음",
-  "mcp_cleanup_protected_payment": "보호됨: 결제, 보관만 가능"
+  "mcp_cleanup_protected_payment": "보호됨: 결제, 보관만 가능",
+  "mail_security_trust": "{arg1} 항상 신뢰",
+  "mail_security_trust_domain": "{arg1}의 모든 사람 항상 신뢰",
+  "mail_security_untrust": "{arg1} 신뢰 해제",
+  "mail_security_trusted": "이제부터 {arg1}을(를) 신뢰합니다",
+  "mail_security_untrusted": "{arg1}을(를) 더 이상 신뢰하지 않습니다",
+  "reader_security_trusted_badge": "내가 신뢰함",
+  "reader_security_trusted_desc": "이 발신자를 신뢰하며, 이 메일에는 신뢰한 메일과 같은 서명이 있습니다.",
+  "settings_security_trusted": "신뢰하는 발신자",
+  "settings_security_trusted_help": "신뢰한 메일과 같은 서명이 있으면 경고가 표시되지 않습니다. 위조된 메일은 계속 경고합니다",
+  "settings_security_trusted_domain": "이 도메인의 모든 사람",
+  "settings_security_trusted_remove": "제거"
 }

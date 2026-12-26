@@ -227,14 +227,14 @@ func TestSettings(t *testing.T) {
 		before, err := api.GetSettings(ctx)
 		require.NoError(t, err)
 		out["before"] = before
-		st := core.Settings{Theme: "dark", Density: "comfortable", FontSize: 15, BodyFontSize: 17, CollapseQuotes: true, ImageRetentionDays: 14,
+		st := core.Settings{Theme: "dark", Density: "comfortable", FontSize: 15, BodyFontSize: 17, CollapseQuotes: false, ImageRetentionDays: 14,
 			SidebarOrder: "accounts,labels,views", SidebarAccountsOpen: map[int64]bool{2: true}, SidebarFoldersClosed: map[int64][]string{2: {"Projects\x00Q4"}}, ListRowOrder: core.ListRowSubject, ReaderWidth: core.ReaderWidthWide,
 			SecurityAI: true, RuleAI: true,
 			UILanguage: "en", ReadingLanguage: "de", ReplyLanguage: "reading", NoTranslate: []string{"fr", "es"},
 			LaunchAtLogin: true, BackgroundReceive: core.BackgroundReceiveStopOnClose, ShowTrayIcon: false, TrayIconAppearance: "light", UnreadInMenuBar: true, QuitToMenuBar: true, StartHidden: true,
 			NotifyNewMail: false, NotifyPreview: false,
 			NotifyNewMailDisabledAccounts: map[int64]bool{2: true}, UnifiedInboxHidden: map[int64]bool{2: true},
-			QuietRowsOff: true, QuietSenders: map[string]bool{"news@shop.example": true},
+			QuietRowsOff: true, QuietSenders: map[string]bool{"news@shop.example": true}, TrustedSenders: map[string]string{"@acme.example": "relay.example"},
 			QuickReplies: true, SummaryMode: core.SummaryOpen, ThreadView: false,
 			DefaultModel: "svc/big", SmallModel: "svc/small", JudgeService: "judge", JudgeThreshold: 0.85, Translator: "plugin/dlx", LocalAPI: true, ExperimentalJMAP: true, ExperimentalEWS: true, ExperimentalPOP3: true, ExperimentalGmailAPI: true, SidebarWidth: 320, ListWidth: 400, SignatureDelimiter: true, ComposeFormat: core.FormatPlain, ReplyInKind: true,
 			MaskCategories: core.MaskCategories{Names: core.MaskCategory{On: true, Action: core.MaskWarn}},

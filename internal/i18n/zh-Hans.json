@@ -3013,5 +3013,16 @@
   "settings_quiet_rows": "淡化行",
   "settings_quiet_rows_help": "订阅和自动通知在收件箱中只占一行淡色文字，付款邮件始终完整显示",
   "cleanup_protect_payment": "付款、账单和收据：只归档，不删除",
-  "mcp_cleanup_protected_payment": "受保护：付款，只能归档"
+  "mcp_cleanup_protected_payment": "受保护：付款，只能归档",
+  "mail_security_trust": "始终信任 {arg1}",
+  "mail_security_trust_domain": "始终信任 {arg1} 的所有人",
+  "mail_security_untrust": "不再信任 {arg1}",
+  "mail_security_trusted": "从现在起信任 {arg1}",
+  "mail_security_untrusted": "已不再信任 {arg1}",
+  "reader_security_trusted_badge": "你信任的发件人",
+  "reader_security_trusted_desc": "你信任此发件人，且此邮件的签名与你当初信任的邮件相同。",
+  "settings_security_trusted": "信任的发件人",
+  "settings_security_trusted_help": "只要签名与你信任的邮件相同，其邮件就不显示警告。伪造的邮件仍会警告",
+  "settings_security_trusted_domain": "此域名的所有人",
+  "settings_security_trusted_remove": "移除"
 }

@@ -3013,5 +3013,16 @@
   "settings_quiet_rows": "Dòng thu gọn",
   "settings_quiet_rows_help": "Bản tin và thông báo tự động chỉ chiếm một dòng mờ. Thư thanh toán luôn hiện đầy đủ",
   "cleanup_protect_payment": "Thanh toán, hóa đơn, biên lai: chỉ lưu trữ, không bao giờ xóa",
-  "mcp_cleanup_protected_payment": "Được bảo vệ: thanh toán, chỉ lưu trữ"
+  "mcp_cleanup_protected_payment": "Được bảo vệ: thanh toán, chỉ lưu trữ",
+  "mail_security_trust": "Luôn tin cậy {arg1}",
+  "mail_security_trust_domain": "Luôn tin cậy mọi người tại {arg1}",
+  "mail_security_untrust": "Ngừng tin cậy {arg1}",
+  "mail_security_trusted": "Từ giờ {arg1} được tin cậy",
+  "mail_security_untrusted": "{arg1} không còn được tin cậy",
+  "reader_security_trusted_badge": "Được bạn tin cậy",
+  "reader_security_trusted_desc": "Bạn tin cậy người gửi này và email này có cùng chữ ký với email bạn đã tin cậy.",
+  "settings_security_trusted": "Người gửi tin cậy",
+  "settings_security_trusted_help": "Thư của họ không hiện cảnh báo khi có cùng chữ ký. Thư giả mạo vẫn được cảnh báo",
+  "settings_security_trusted_domain": "Mọi người tại tên miền này",
+  "settings_security_trusted_remove": "Xóa"
 }

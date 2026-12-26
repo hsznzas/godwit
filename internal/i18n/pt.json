@@ -3013,5 +3013,16 @@
   "settings_quiet_rows": "Linhas discretas",
   "settings_quiet_rows_help": "Newsletters e avisos automáticos ocupam uma linha esmaecida. Pagamentos ficam sempre grandes",
   "cleanup_protect_payment": "Pagamentos, contas e recibos: só arquivados, nunca excluídos",
-  "mcp_cleanup_protected_payment": "Protegido: pagamento, só arquivado"
+  "mcp_cleanup_protected_payment": "Protegido: pagamento, só arquivado",
+  "mail_security_trust": "Confiar sempre em {arg1}",
+  "mail_security_trust_domain": "Confiar sempre em todos de {arg1}",
+  "mail_security_untrust": "Deixar de confiar em {arg1}",
+  "mail_security_trusted": "{arg1} é de confiança a partir de agora",
+  "mail_security_untrusted": "{arg1} já não é de confiança",
+  "reader_security_trusted_badge": "Da sua confiança",
+  "reader_security_trusted_desc": "Você confia neste remetente, e este e-mail tem a mesma assinatura daquele em que confiou.",
+  "settings_security_trusted": "Remetentes de confiança",
+  "settings_security_trusted_help": "Os e-mails deles não mostram avisos enquanto tiverem a mesma assinatura. Um falsificado ainda gera aviso",
+  "settings_security_trusted_domain": "Todos deste domínio",
+  "settings_security_trusted_remove": "Remover"
 }

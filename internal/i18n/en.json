@@ -5101,5 +5101,41 @@
   "settings_quiet_rows": "Quiet rows",
   "settings_quiet_rows_help": "Newsletters and automatic notices take one faded line in the inbox. Payments always stay full size",
   "cleanup_protect_payment": "Payments, bills and receipts: only archived, never deleted",
-  "mcp_cleanup_protected_payment": "Protected: payment, only archived"
+  "mcp_cleanup_protected_payment": "Protected: payment, only archived",
+  "mail_security_trust": "Always trust {arg1}",
+  "@mail_security_trust": {
+    "placeholders": {
+      "arg1": {}
+    }
+  },
+  "mail_security_trust_domain": "Always trust everyone at {arg1}",
+  "@mail_security_trust_domain": {
+    "placeholders": {
+      "arg1": {}
+    }
+  },
+  "mail_security_untrust": "Stop trusting {arg1}",
+  "@mail_security_untrust": {
+    "placeholders": {
+      "arg1": {}
+    }
+  },
+  "mail_security_trusted": "{arg1} is trusted from now on",
+  "@mail_security_trusted": {
+    "placeholders": {
+      "arg1": {}
+    }
+  },
+  "mail_security_untrusted": "{arg1} is no longer trusted",
+  "@mail_security_untrusted": {
+    "placeholders": {
+      "arg1": {}
+    }
+  },
+  "reader_security_trusted_badge": "Trusted by you",
+  "reader_security_trusted_desc": "You trust this sender, and this email carries the same signature as the one you trusted.",
+  "settings_security_trusted": "Trusted senders",
+  "settings_security_trusted_help": "Their mail shows no warning while it is signed as the email you trusted was. A forged one still warns you",
+  "settings_security_trusted_domain": "Everyone at this domain",
+  "settings_security_trusted_remove": "Remove"
 }

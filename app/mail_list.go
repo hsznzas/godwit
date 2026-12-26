@@ -2373,7 +2373,11 @@ func (p *mailPage) rowMenu(m *ui.Menu, ls *listSel, it mailItem, rows []mailItem
 		}
 		return has, auto
 	}, func(id int64, set bool) { p.toggleLabel(on, id, set) })
-	securitySubmenu(m, func(reason string) bool { return len(on) == 1 && on[0].Security.Reason == reason }, func(reason string) { p.applySecurity(on, reason) })
+	var sec gomail.SecurityReport // one row's sender can be trusted, not several at once
+	if len(on) == 1 {
+		sec = on[0].Security
+	}
+	securitySubmenu(m, p, sec, func(reason string) bool { return len(on) == 1 && on[0].Security.Reason == reason }, func(reason string) { p.applySecurity(on, reason) })
 	m.Separator()
 	p.viewMenu(m, on)
 	if len(on) == 1 { // for mail like this one: a rule, or blocking its sender
@@ -2566,10 +2570,9 @@ func (p *mailPage) resultRow(it mailItem) ui.Element {
 	c := ui.Current()
 	t, th := theme.Of(), ui.Untrack(c.Theme)
 	q := p.hlQuery
-	col := ui.Column().Group().Style(style.Padding(th.Space(2.5), th.Space(2)))
-	return col.Children(func() {
+	return rowBox(th.Space(2.5), it.Unread, 1, func() {
 		who := p.resultWho(it)
-		withAvatarUnread(who, p.itemAvatar(it), it.Unread, func() {
+		withAvatar(who, p.itemAvatar(it), func() {
 			ui.Row().Style(style.Gap(th.Space(1.5)), style.Align(style.Center)).Children(func() {
 				ui.Text(who).Style(style.FontWeight(it.rowWeight(500)), style.SingleLine(true), style.Shrink(1))
 				securityIcon(p.a.settings, it.Security)
@@ -2823,13 +2826,6 @@ func (p *mailPage) loadAvatars() {
 	})
 }
 
-// withAvatar lays out lines in a column beside who's avatar: a row's body, the
-// labels under its text. The avatar only decorates, as the sender is named in
-// the first line: it has no label of its own.
-func withAvatar(who string, img ui.ImageSource, lines func()) {
-	withAvatarUnread(who, img, 0, lines)
-}
-
 // Distinguish unread mail by weight as well as color, in either row order.
 func (it mailItem) rowWeight(read style.Weight) style.Weight {
 	if it.Unread > 0 {
@@ -2838,19 +2834,12 @@ func (it mailItem) rowWeight(read style.Weight) style.Weight {
 	return read
 }
 
-// withAvatarUnread is withAvatar with an unread badge pinned to the avatar's
-// top-left corner when unread > 0, keeping avatars aligned to the list's 16 px axis.
-func withAvatarUnread(who string, img ui.ImageSource, unread int, lines func()) {
-	c := ui.Current()
-	t, th := theme.Of(), ui.Untrack(c.Theme)
+// withAvatar is a list row's lines beside the avatar of who it is with, which
+// keeps to the list's 16 px axis.
+func withAvatar(who string, img ui.ImageSource, lines func()) {
+	th := ui.Untrack(ui.Current().Theme)
 	ui.Row().Style(style.Gap(th.Space(2.5))).Children(func() {
-		ui.Box().Style(style.AlignSelf(style.Start), style.NoShrink(true)).Children(func() {
-			kit.AvatarImage(who, img).Label("").Role(ui.RoleNone)
-			if unread > 0 {
-				ui.Box().Style(style.Position(style.Absolute), style.Left(-th.Space(1.25)), style.Top(-th.Space(1.25)), style.Radius(th.Space(1.5)), style.Background(t.Unread), style.BorderWidth(th.Space(0.5)), style.BorderColor(t.Background)).Style(style.Width(th.Space(3)), style.Height(th.Space(3))).
-					Label(i18n.Tf("mail.row.unread", unread))
-			}
-		})
+		kit.AvatarImage(who, img).Label("").Role(ui.RoleNone).Style(style.AlignSelf(style.Start), style.NoShrink(true))
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(th.Space(0.5))).Children(lines)
 	})
 }

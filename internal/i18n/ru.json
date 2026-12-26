@@ -3013,5 +3013,16 @@
   "settings_quiet_rows": "Неброские строки",
   "settings_quiet_rows_help": "Рассылки и автоматические уведомления занимают одну бледную строку. Письма об оплате всегда крупные",
   "cleanup_protect_payment": "Платежи, счета и чеки: только в архив, без удаления",
-  "mcp_cleanup_protected_payment": "Защищено: платёж, только в архив"
+  "mcp_cleanup_protected_payment": "Защищено: платёж, только в архив",
+  "mail_security_trust": "Всегда доверять {arg1}",
+  "mail_security_trust_domain": "Всегда доверять всем из {arg1}",
+  "mail_security_untrust": "Больше не доверять {arg1}",
+  "mail_security_trusted": "Теперь {arg1} в числе доверенных",
+  "mail_security_untrusted": "{arg1} больше не в числе доверенных",
+  "reader_security_trusted_badge": "Вы доверяете",
+  "reader_security_trusted_desc": "Вы доверяете этому отправителю, и у письма та же подпись, что и у письма, которому вы доверились.",
+  "settings_security_trusted": "Доверенные отправители",
+  "settings_security_trusted_help": "Их письма не вызывают предупреждений, пока подпись та же. О поддельных вы по-прежнему узнаете",
+  "settings_security_trusted_domain": "Все из этого домена",
+  "settings_security_trusted_remove": "Убрать"
 }

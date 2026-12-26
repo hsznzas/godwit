@@ -3013,5 +3013,16 @@
   "settings_quiet_rows": "Leise Zeilen",
   "settings_quiet_rows_help": "Newsletter und automatische Hinweise belegen im Posteingang eine blasse Zeile. Zahlungen bleiben immer groß",
   "cleanup_protect_payment": "Zahlungen, Rechnungen und Belege: nur archiviert, nie gelöscht",
-  "mcp_cleanup_protected_payment": "Geschützt: Zahlung, wird nur archiviert"
+  "mcp_cleanup_protected_payment": "Geschützt: Zahlung, wird nur archiviert",
+  "mail_security_trust": "{arg1} immer vertrauen",
+  "mail_security_trust_domain": "Allen bei {arg1} immer vertrauen",
+  "mail_security_untrust": "{arg1} nicht mehr vertrauen",
+  "mail_security_trusted": "{arg1} gilt ab jetzt als vertrauenswürdig",
+  "mail_security_untrusted": "{arg1} gilt nicht mehr als vertrauenswürdig",
+  "reader_security_trusted_badge": "Von Ihnen als vertrauenswürdig eingestuft",
+  "reader_security_trusted_desc": "Sie vertrauen diesem Absender, und diese E-Mail trägt dieselbe Signatur wie die, der Sie vertraut haben.",
+  "settings_security_trusted": "Vertrauenswürdige Absender",
+  "settings_security_trusted_help": "Ihre E-Mails zeigen keine Warnung, solange sie wie die vertraute E-Mail signiert sind. Vor gefälschten wird weiter gewarnt",
+  "settings_security_trusted_domain": "Alle bei dieser Domain",
+  "settings_security_trusted_remove": "Entfernen"
 }

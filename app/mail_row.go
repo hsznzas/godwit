@@ -76,8 +76,8 @@ func (p *mailPage) rowKey(it mailItem) []any {
 
 // row is one thread or message: who and, under All Inboxes, the account it
 // came to in one column; the subject, the time and the start of the text in
-// the next. Unread ones are in the foreground, bold, with a corner dot on the
-// avatar that says how many are unread to assistive technology. A quiet one
+// the next. Unread ones are in the foreground, bold, with a dot at the right edge
+// (rowBox). A quiet one
 // (quiet) takes one faded line in the same columns.
 // toggleStar is its star's action, nil for a row that only shows (star).
 func (p *mailPage) row(it mailItem, toggleStar func()) ui.Element {
@@ -90,8 +90,8 @@ func (p *mailPage) row(it mailItem, toggleStar func()) ui.Element {
 	c := ui.Current()
 	t, th := theme.Of(), ui.Untrack(c.Theme)
 	ink := it.ink(t)
-	return p.hoverRow(th.Space(2.5), func(hovered func() bool) {
-		withAvatarUnread(it.Who, p.itemAvatar(it), it.Unread, func() {
+	return p.hoverRow(th.Space(2.5), it.Unread, 1, func(hovered func() bool) {
+		withAvatar(it.Who, p.itemAvatar(it), func() {
 			p.columns(it, ink, 500, hovered, p.rowEndWidth(it, toggleStar), func() {
 				if acc := p.rowAccount(it); acc != "" {
 					kit.Text(acc, t.Text.Xs).Style(style.TextColor(t.Muted)).Style(style.SingleLine(true))
@@ -113,16 +113,10 @@ func (p *mailPage) row(it mailItem, toggleStar func()) ui.Element {
 func (p *mailPage) quietRow(it mailItem, toggleStar func()) ui.Element {
 	c := ui.Current()
 	t, th := theme.Of(), ui.Untrack(c.Theme)
-	return p.hoverRow(th.Space(1), func(hovered func() bool) {
+	return p.hoverRow(th.Space(1), it.Unread, quietOpacity, func(hovered func() bool) {
 		ui.Row().Style(style.Gap(th.Space(2.5)), style.Align(style.Center), style.Opacity(quietOpacity), style.GroupHover(style.Opacity(1))).Children(func() {
 			ui.Row().Style(style.Width(th.Space(8)), style.NoShrink(true), style.Justify(style.Center)).Children(func() {
-				ui.Box().Children(func() {
-					kit.AvatarImageSized(it.Who, p.itemAvatar(it), theme.QuietAvatar).Label("").Role(ui.RoleNone)
-					if it.Unread > 0 {
-						ui.Box().Style(style.Position(style.Absolute), style.Left(-th.Space(0.5)), style.Top(-th.Space(0.5)), style.Width(th.Space(1.5)), style.Height(th.Space(1.5)),
-							style.Radius(th.Space(1)), style.Background(t.Unread)).Label(i18n.Tf("mail.row.unread", it.Unread))
-					}
-				})
+				kit.AvatarImageSized(it.Who, p.itemAvatar(it), theme.QuietAvatar).Label("").Role(ui.RoleNone)
 			})
 			p.columns(it, t.Subdued, 500, hovered, p.rowEndWidth(it, toggleStar), nil, func() {
 				ui.Row().Style(style.Gap(th.Space(1.5)), style.Align(style.Center)).Children(func() {
@@ -138,12 +132,30 @@ func (p *mailPage) quietRow(it mailItem, toggleStar func()) ui.Element {
 	})
 }
 
-// hoverRow is a row's box, padded y above and below; hovered tells whether
-// the pointer is on it.
-func (p *mailPage) hoverRow(y float32, body func(hovered func() bool)) ui.Element {
-	th := ui.Untrack(ui.Current().Theme)
+// rowBox is a mail row's box, padded y above and below. Its right edge is kept
+// for the unread dot, halfway down, so that every row's text ends at one line;
+// the dot says how many are unread to assistive technology, and is as strong as
+// the row until hovered.
+func rowBox(y float32, unread int, strength float32, body func()) ui.Element {
+	c := ui.Current()
+	t, th := theme.Of(), ui.Untrack(c.Theme)
+	return ui.Column().Group().Style(style.PaddingY(y), style.PaddingLeft(th.Space(2)), style.PaddingRight(theme.RowDotGutter)).Children(func() {
+		body()
+		if unread == 0 {
+			return
+		}
+		ui.Row().PassThrough(true).Style(style.Position(style.Absolute), style.Right(0), style.Top(0), style.Bottom(0), style.Width(theme.RowDotGutter),
+			style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			kit.Dot(t.Unread, theme.RowDot).Style(style.Opacity(strength), style.GroupHover(style.Opacity(1))).
+				Label(i18n.Tf("mail.row.unread", unread))
+		})
+	})
+}
+
+// hoverRow is a rowBox whose body is told whether the pointer is on it.
+func (p *mailPage) hoverRow(y float32, unread int, strength float32, body func(hovered func() bool)) ui.Element {
 	on := ui.NewSignal(false)
-	return ui.Column().Group().OnHover(func(in bool) { on.Set(in) }).Style(style.Padding(y, th.Space(2))).Children(func() { body(on.Get) })
+	return rowBox(y, unread, strength, func() { body(on.Get) }).OnHover(func(in bool) { on.Set(in) })
 }
 
 // columns lays a row's sender, with under below it, and its mail side by
@@ -220,8 +232,9 @@ type rowAction struct {
 }
 
 // rowActions are the buttons a row shows on hover: a star, unless it shows
-// one already (rowEnd), and in an inbox archive and quiet or its undoing. A
-// payment cannot be made quiet; a row that only shows has none.
+// one already (rowEnd), and in an inbox archive, delete and quiet or its
+// undoing. A payment cannot be made quiet, and is archived rather than
+// deleted: its menu still deletes it. A row that only shows has none.
 func (p *mailPage) rowActions(it mailItem, toggleStar func()) []rowAction {
 	if toggleStar == nil {
 		return nil
@@ -235,6 +248,9 @@ func (p *mailPage) rowActions(it mailItem, toggleStar func()) []rowAction {
 	}
 	if on := []mailItem{it}; p.cannot(on, "archive") == "" {
 		out = append(out, rowAction{mailActionIcons["archive"], i18n.T("mail.action.archive"), func() { p.doAct("archive", on) }})
+	}
+	if on := []mailItem{it}; !p.payment(it) && p.cannot(on, "delete") == "" {
+		out = append(out, rowAction{mailActionIcons["delete"], i18n.T("mail.action.delete"), func() { p.doAct("delete", on) }})
 	}
 	if p.canQuiet(it) {
 		if p.quiet(it) {
@@ -294,8 +310,8 @@ func (p *mailPage) subjectRow(it mailItem, toggleStar func()) ui.Element {
 	c := ui.Current()
 	t, th := theme.Of(), ui.Untrack(c.Theme)
 	ink := it.ink(t)
-	return ui.Column().Group().Style(style.Padding(th.Space(2.5), th.Space(2))).Children(func() {
-		withAvatarUnread(it.Who, p.itemAvatar(it), it.Unread, func() {
+	return rowBox(th.Space(2.5), it.Unread, 1, func() {
+		withAvatar(it.Who, p.itemAvatar(it), func() {
 			ui.Row().Style(style.Gap(th.Space(1.5)), style.Align(style.Center)).Children(func() {
 				ui.Text(it.subject()).Style(style.FontWeight(it.rowWeight(500)), style.TextColor(ink), style.SingleLine(true), style.Shrink(1))
 				ui.Spacer()

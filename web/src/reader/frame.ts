@@ -39,12 +39,46 @@ function linkLength(u: string): number {
 // Uses explicit start/whitespace/comma boundaries instead of \b so Cyrillic and accented Latin match.
 const ATTR_RE =
   /(?:^|[\s,，])(?:wrote\s*:|a écrit\s*:|escribió\s*:|escreveu\s*:|ha scritto\s*:|(?:пишет|написал[аи]?)\s*:|yazdı\s*:|đã viết\s*:|(?:schrieb|schreef)(?=\s).*:)|(?:写道|寫道|書きました)\s*[:：]|(?:^|\s)작성\s*:/i;
+// In Arabic the verb comes before the name and starts ordinary sentences too, so the line must
+// also have a date or an address.
+const ARABIC_ATTR_RE = /(?:^|[\s,،])(?:كتبت?|كتب\/ت)(?=[\s:]).*:/;
 
 function isAttribution(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed || trimmed.includes("\n")) return false;
   const s = trimmed.replace(/\s+/g, " ");
-  return s.length <= 240 && /[:：]$/.test(s) && ATTR_RE.test(s);
+  return (
+    s.length <= 240 &&
+    /[:：]$/.test(s) &&
+    (ATTR_RE.test(s) || (/[\d٠-٩۰-۹@]/.test(s) && ARABIC_ATTR_RE.test(s)))
+  );
+}
+
+const isLabelLine = (l: string) => /^[^:：\n]{1,30}[:：]\s*\S/.test(l.trim());
+
+// The first label of a reply header, in the languages mail clients write it.
+const FROM_RE =
+  /^\s*(?:From|من|Von|De|Da|Van|Från|Fra|Lähettäjä|Od|Feladó|От|Від|Kimden|Gönderen|Từ|Dari|发件人|寄件者|寄件人|差出人|送信者|보낸 사람|מאת)\s*[:：]/i;
+
+// Whether the first lines under a rule are a mail's: From first, three or more labels, and an
+// address or a full date and time, which a trip's "From: … To: … Date: …" lacks.
+const isMailHeader = (lines: string[]) =>
+  FROM_RE.test(lines[0] ?? "") &&
+  lines.filter(isLabelLine).length >= 3 &&
+  lines.some((l) => /@|(?:19|20)\d\d.*\d{1,2}:\d\d/.test(l));
+
+// The line where the older mail starts in plain text from Outlook: a rule ("____") or "-----Original
+// Message-----" and a mail's header (isMailHeader) under it. lines.length for none.
+function plainReplyHeader(lines: string[]): number {
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*(?:_{10,}|-{3,}[^-]+-{3,})\s*$/.test(lines[i])) continue;
+    const head = lines
+      .slice(i + 1)
+      .filter((l) => l.trim() !== "")
+      .slice(0, 6);
+    if (isMailHeader(head)) return i;
+  }
+  return lines.length;
 }
 
 // A quote folded behind a pill and hairline rule: <details> needs no script in the CSP-locked frame;
@@ -83,6 +117,7 @@ export function plainHTML(text: string, fold = false): string {
       while (lead >= 0 && lines[lead].trim() === "") lead--;
       if (lead >= 0 && isAttribution(lines[lead])) from = lead;
     }
+    from = Math.min(from, plainReplyHeader(lines));
     if (
       from === lines.length ||
       !lines.slice(0, from).some((l) => l.trim() !== "" && !quoted(l) && !isAttribution(l))
@@ -226,41 +261,107 @@ function isOutlookHeader(el: Element): boolean {
   const lines = renderedText(el)
     .split("\n")
     .filter((l) => l.trim() !== "");
-  return lines.length <= 8 && lines.filter((l) => /^[^:：\n]{1,30}[:：]\s*\S/.test(l)).length >= 3;
+  return lines.length <= 8 && lines.filter(isLabelLine).length >= 3;
 }
 
-// Wraps an Outlook reply header and everything after it in one marked div, where the body has no
-// quote the reader knows; the fold then treats it as any other. Gives it back as a plain div.
-function markOutlookQuote(wrap: HTMLElement): HTMLElement | null {
-  if (wrap.querySelector(QUOTE)) return null;
-  const web = wrap.querySelector("#divRplyFwdMsg");
-  const head =
-    [...wrap.querySelectorAll("div")].find((d) => d !== web && isOutlookHeader(d)) ?? web;
+// A block of "From: … Sent: … To: …" lines right under a rule: the reply header of clients that
+// give it no id and no border.
+function isRuledHeader(el: Element): boolean {
+  if (!FROM_RE.test(el.textContent ?? "") || el.querySelector("div, table")) return false;
+  let p = el.previousSibling;
+  while (p && isBlankSpacer(p)) p = p.previousSibling;
+  if ((p as Element | null)?.tagName !== "HR") return false;
+  return isMailHeader(renderedText(el).split("\n").slice(0, 6));
+}
+
+// Outlook on the web and mobile name their reply header; mail that went through them more than
+// once has the name prefixed (x_divRplyFwdMsg).
+const WEB_HEADER = '[id$="divRplyFwdMsg"]';
+const MOBILE_SIGNATURE = '[id$="ms-outlook-mobile-signature"]';
+
+// Outlook's own advertisement ("Get Outlook for iOS"), not a signature its sender wrote.
+const isOutlookAd = (n: ChildNode | null): boolean =>
+  n?.nodeType === Node.ELEMENT_NODE &&
+  (n as Element).matches(MOBILE_SIGNATURE) &&
+  (n.textContent ?? "").trim().length <= 80 &&
+  !!(n as Element).querySelector('[data-href*="aka.ms/"], [href*="aka.ms/"]');
+
+// Steps back from start over a rule and Outlook's advertisement, with the spacers between.
+function leadIn(start: ChildNode): ChildNode {
+  let first = start;
+  for (const isLead of [
+    (n: ChildNode | null) => (n as Element | null)?.tagName === "HR",
+    isOutlookAd,
+  ]) {
+    let p = first.previousSibling;
+    while (p && isBlankSpacer(p)) p = p.previousSibling;
+    if (p && isLead(p)) first = p;
+  }
+  return first;
+}
+
+// Moving what follows out of one of these would break its layout.
+const RIGID_TAGS = new Set([
+  "TABLE",
+  "TBODY",
+  "THEAD",
+  "TFOOT",
+  "TR",
+  "TD",
+  "TH",
+  "UL",
+  "OL",
+  "DL",
+]);
+
+// Wraps the first Outlook reply header that is in no quote the reader knows, and everything after
+// it, in one marked div: the older mails follow the header, with quotes of their own. The fold
+// then treats it as any other quote. Gives the div back with what undoes it.
+function markOutlookQuote(wrap: HTMLElement): { box: HTMLElement; undo: () => void } | null {
+  const head = [...wrap.querySelectorAll(`div, p, ${WEB_HEADER}`)].find(
+    (d) => (d.matches(WEB_HEADER) || isOutlookHeader(d) || isRuledHeader(d)) && !d.closest(QUOTE),
+  );
   if (!head || isInsideHidden(head)) return null;
-  let start: Element = head;
-  if (web && head === web && start.previousElementSibling?.tagName === "HR")
-    start = start.previousElementSibling;
+  const web = head.matches(WEB_HEADER);
+  let start: ChildNode = leadIn(head as ChildNode);
   // What holds only the header, or nothing but spacers before it, belongs to the quote too.
   while (start.parentElement && start.parentElement !== wrap) {
     let p = start.previousSibling;
     while (p && isBlankSpacer(p)) p = p.previousSibling;
     if (p) break;
-    start = start.parentElement;
+    start = leadIn(start.parentElement);
   }
-  // The older mails follow the header: a ruled box of "Label: value" lines at the very end (a
-  // signature) has nothing after it, and is no reply header.
-  let rest = "";
-  for (let n = start.nextSibling; n; n = n.nextSibling) rest += n.textContent ?? "";
-  if (rest.trim() === "" && head !== web) return null;
-  const box = wrap.ownerDocument.createElement("div");
+  // The older mails follow the header, or what holds it when nothing follows it there: words after
+  // the box of both are the sender's.
+  const rest: ChildNode[] = [];
+  for (let at: Node | null = start; at && at !== wrap; at = at.parentNode) {
+    if (at !== start && RIGID_TAGS.has((at as Element).tagName) && (at as Element).nextSibling)
+      return null;
+    for (let n = at.nextSibling; n; n = n.nextSibling) rest.push(n);
+    if (rest.some((n) => !n.contains(head) && !isBlankSpacer(n))) break;
+  }
+  // A ruled box of "Label: value" lines at the very end (a signature) has nothing after it, and is
+  // no reply header.
+  if (!web && rest.every((n) => (n.textContent ?? "").trim() === "")) {
+    if (isOutlookHeader(head)) return null;
+  }
+  const doc = wrap.ownerDocument;
+  const box = doc.createElement("div");
   box.setAttribute("data-godwit-outlook-quote", "");
-  start.before(box);
-  for (let n: ChildNode | null = start; n; ) {
-    const next: ChildNode | null = n.nextSibling;
-    box.append(n);
-    n = next;
-  }
-  return box;
+  const moved = [start, ...rest].map((node) => {
+    const mark = doc.createComment("");
+    node.before(mark);
+    return { node, mark };
+  });
+  moved[0].mark.before(box);
+  box.append(...moved.map((m) => m.node));
+  return {
+    box,
+    undo: () => {
+      for (const { node, mark } of moved) mark.replaceWith(node);
+      box.remove();
+    },
+  };
 }
 
 function hasVisualPaint(el: Element): boolean {
@@ -323,32 +424,67 @@ function isEffectivelyInvisible(el: Element): boolean {
 }
 
 /**
- * Folds the quote at the end of a rendered HTML body (wrap, #godwit-body) behind a button: the
- * last outermost quote block (plus a single-line "On … wrote:" lead right before a bare
- * blockquote), when the message has words of its own before it and none after. An inline reply
- * and a quote-only mail stay open. It reads the rendered document, so what counts as shown text
- * and as a line follows the mail's stylesheet as the reader shows it.
+ * Folds the older mail a rendered HTML body (wrap, #godwit-body) carries behind a button: its last
+ * outermost quote (plus a single-line "On … wrote:" lead right before a bare blockquote), when the
+ * message has words of its own before it. What the sender wrote after the quote, a signature or a
+ * list's footer stays shown below the button. Replies written between quotes and a quote-only mail
+ * stay open. It reads the rendered document, so what counts as shown text and as a line follows the
+ * mail's stylesheet as the reader shows it.
  */
 export function foldQuotes(wrap: HTMLElement): void {
-  const box = markOutlookQuote(wrap);
+  const marked = markOutlookQuote(wrap);
   foldKnownQuotes(wrap);
-  if (box?.isConnected && !wrap.querySelector("details.godwit-quote-fold"))
-    box.replaceWith(...box.childNodes); // not folded: the mail as it came
+  if (marked && !wrap.querySelector("details.godwit-quote-fold")) marked.undo(); // the mail as it came
+}
+
+const textAfter = (root: Element, el: Element) =>
+  renderedText(
+    root,
+    (n) => !el.contains(n) && !!(el.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING),
+  );
+
+// The quotes in root that are in no other quote in it. A visible quote's ancestors are visible too.
+const outerQuotes = (root: Element) =>
+  [...root.querySelectorAll(QUOTE)].filter((q) => {
+    const parent = q.parentElement?.closest(QUOTE);
+    return !isInsideHidden(q) && (!parent || parent === root || !root.contains(parent));
+  });
+
+// With more quotes than this in a client's wrapper, looking between them takes too long: it stays open.
+const MAX_INNER_QUOTES = 50;
+
+// The quote to fold, null when folding would hide or tear apart what the sender wrote.
+function quoteToFold(wrap: HTMLElement): Element | null {
+  const outer = outerQuotes(wrap);
+  const last = outer.at(-1);
+  if (!last) return null;
+  if (textAfter(wrap, last) !== "" && outer.length > 1) return null; // replies between quotes
+  if (last.tagName === "BLOCKQUOTE" || last.hasAttribute("data-godwit-outlook-quote")) return last;
+  // A client's wrapper around the lead and the quote: replies may be written inside it.
+  const inner = outerQuotes(last);
+  if (inner.length > MAX_INNER_QUOTES) return null;
+  const end = inner.at(-1);
+  if (!end || textAfter(last, end) === "") {
+    const between = inner.slice(0, -1).some((q, i) => {
+      const gap = renderedText(
+        last,
+        (n) =>
+          !q.contains(n) &&
+          !inner[i + 1].contains(n) &&
+          !!(q.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+          !!(inner[i + 1].compareDocumentPosition(n) & Node.DOCUMENT_POSITION_PRECEDING),
+      );
+      return gap !== "" && !isAttribution(gap);
+    });
+    return between ? null : last;
+  }
+  return inner.length === 1 ? end : null;
 }
 
 function foldKnownQuotes(wrap: HTMLElement): void {
   const doc = wrap.ownerDocument;
-  // A visible quote's ancestors are visible too, so the outermost ones are those in no other quote.
-  const last = [...wrap.querySelectorAll(QUOTE)]
-    .filter((q) => !isInsideHidden(q) && !q.parentElement?.closest(QUOTE))
-    .at(-1);
+  const last = quoteToFold(wrap);
   if (!last) return;
-  const after = renderedText(
-    wrap,
-    (n) =>
-      !last.contains(n) && !!(last.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING),
-  );
-  if (after !== "") return;
 
   // Wrapping the quote in <details> changes its parent and siblings: a rule that relies on them
   // (a > child, + or ~ sibling, structural pseudo-class, :has) would stop matching, so leave it.
@@ -378,7 +514,7 @@ function foldKnownQuotes(wrap: HTMLElement): void {
       cur?.nodeType === Node.ELEMENT_NODE &&
       isBlockBox(cur as Element) &&
       ![...(cur as Element).querySelectorAll("*")].some(
-        (c) => isBlockBox(c) || MEDIA_TAGS.has(c.tagName),
+        (c) => (isBlockBox(c) && c.tagName !== "BLOCKQUOTE") || MEDIA_TAGS.has(c.tagName),
       ) &&
       !hasVisualPaint(cur as Element) &&
       isAttribution(renderedText(cur as Element))
@@ -396,6 +532,13 @@ function foldKnownQuotes(wrap: HTMLElement): void {
       const inlineText = renderedText(parent, (n) => run.some((r) => r === n || r.contains(n)));
       if (isAttribution(inlineText)) first = start;
     }
+  }
+
+  // With words after it, a bare blockquote is a reply's only under a lead: it may be what the
+  // sender quotes in their own text.
+  if (last.tagName === "BLOCKQUOTE" && first === last && textAfter(wrap, last) !== "") {
+    const lead = last.previousElementSibling?.classList.contains("gmail_attr");
+    if (!lead && !isAttribution(renderedText(last).split("\n")[0])) return;
   }
 
   const before = renderedText(

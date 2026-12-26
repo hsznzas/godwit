@@ -3013,5 +3013,16 @@
   "settings_quiet_rows": "淡化列",
   "settings_quiet_rows_help": "訂閱和自動通知在收件匣中只佔一行淡色文字，付款郵件始終完整顯示",
   "cleanup_protect_payment": "付款、帳單和收據：只封存，不刪除",
-  "mcp_cleanup_protected_payment": "受保護：付款，只能封存"
+  "mcp_cleanup_protected_payment": "受保護：付款，只能封存",
+  "mail_security_trust": "一律信任 {arg1}",
+  "mail_security_trust_domain": "一律信任 {arg1} 的所有人",
+  "mail_security_untrust": "不再信任 {arg1}",
+  "mail_security_trusted": "從現在起信任 {arg1}",
+  "mail_security_untrusted": "已不再信任 {arg1}",
+  "reader_security_trusted_badge": "你信任的寄件人",
+  "reader_security_trusted_desc": "你信任此寄件人，且此郵件的簽章與你當初信任的郵件相同。",
+  "settings_security_trusted": "信任的寄件人",
+  "settings_security_trusted_help": "只要簽章與你信任的郵件相同，其郵件就不顯示警告。偽造的郵件仍會警告",
+  "settings_security_trusted_domain": "此網域的所有人",
+  "settings_security_trusted_remove": "移除"
 }

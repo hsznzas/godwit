@@ -3013,5 +3013,16 @@
   "settings_quiet_rows": "Rustige rijen",
   "settings_quiet_rows_help": "Nieuwsbrieven en automatische meldingen krijgen één vage regel. Betalingen blijven altijd groot",
   "cleanup_protect_payment": "Betalingen, rekeningen en bonnen: alleen gearchiveerd, nooit verwijderd",
-  "mcp_cleanup_protected_payment": "Beschermd: betaling, alleen archiveren"
+  "mcp_cleanup_protected_payment": "Beschermd: betaling, alleen archiveren",
+  "mail_security_trust": "{arg1} altijd vertrouwen",
+  "mail_security_trust_domain": "Iedereen bij {arg1} altijd vertrouwen",
+  "mail_security_untrust": "{arg1} niet meer vertrouwen",
+  "mail_security_trusted": "{arg1} wordt voortaan vertrouwd",
+  "mail_security_untrusted": "{arg1} wordt niet meer vertrouwd",
+  "reader_security_trusted_badge": "Door jou vertrouwd",
+  "reader_security_trusted_desc": "Je vertrouwt deze afzender en deze e-mail heeft dezelfde handtekening als de e-mail die je vertrouwde.",
+  "settings_security_trusted": "Vertrouwde afzenders",
+  "settings_security_trusted_help": "Hun e-mail toont geen waarschuwing zolang die dezelfde handtekening heeft. Voor vervalste mail word je nog steeds gewaarschuwd",
+  "settings_security_trusted_domain": "Iedereen bij dit domein",
+  "settings_security_trusted_remove": "Verwijderen"
 }

@@ -818,6 +818,7 @@ func (p *settingsPage) securityView() {
 			kit.FieldWith(kit.FieldOpts{Horizontal: true, Switch: live.Sig(&p.st.SecurityAI)}, i18n.T("settings.security.ai"), i18n.T("settings.security.ai.help"), "", nil)
 		},
 	)
+	p.trustedSendersView()
 	if p.st.SecurityWarnings || p.st.VerifiedBadge || p.st.SecurityAI {
 		p.securityRescanView()
 	}

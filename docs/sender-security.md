@@ -1,6 +1,7 @@
 # Sender security
 
-There is no provider table, sender allowlist or manual server configuration.
+There is no provider table or manual server configuration, and no sender is
+trusted unless the user says so (Trusted senders, below).
 Godwit accepts provider Authentication-Results only from the group prepended
 above the first Received trace. This relies on normal SMTP trace insertion; it
 is not a cryptographic claim about arbitrary imported messages. Results below
@@ -60,6 +61,29 @@ cannot publish stale results.
 Upgrade migrations invalidate preview verdicts derived from ambiguous headers.
 Old cached messages are refreshed in bounded header-only batches via the existing
 IMAP connection; messages requiring DKIM verification then fetch original bytes.
+
+## Google Workspace without a DKIM key
+
+A Workspace domain whose owner never published a DKIM key is signed by Google
+as `<domain, dots as dashes>.<key date>.gappssmtp.com`. The names differ, so
+DMARC fails, but only Google holds the key and it signs so only what an account
+of that Workspace sent. Such mail gets no fraud warning and no badge either.
+Dashes for dots are ambiguous, so only a domain of two labels and no dash counts
+(`acme.com`; not `my-acme.com` or `mail.acme.com`).
+
+## Trusted senders
+
+The user can trust an address, or everyone at a domain that is not a public mail
+service (Settings.TrustedSenders). Each is kept with what the trusted mail was
+recognized by: the domains whose DKIM signature passed. Later mail is covered
+when it shows one of them, or passes for the sender's own domain; mail forged
+through another server keeps its warning. Signatures anyone can get, those of
+mailing lists, sending services and public mail services (sharedSigners), are no
+such sign. Mail with nothing else cannot be trusted this way, only marked safe
+one at a time. Trust takes warnings
+away and skips the content scan; it never gives a badge. Changing it, or the
+version of the native rules, looks at the stored warnings once more
+(requeueVerdicts); a user's own classification always stays.
 
 ## Scan admission and progress
 

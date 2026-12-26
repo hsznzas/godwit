@@ -21,6 +21,9 @@ func NeedsDKIMVerification(from, authResults string, signed bool) bool {
 		return false
 	}
 	rep := EvaluateSecurity(from, authResults)
+	if readAuthChecks(rep.ActualDomain, authResults).workspacePass {
+		return false // the one signature is Google's: the original says no more
+	}
 	return rep.Status == SecurityNeutral && !rep.SuspiciousMismatch && rep.ActualDomain != "" && !IsFreemail(rep.ActualDomain)
 }
 

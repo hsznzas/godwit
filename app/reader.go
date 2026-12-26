@@ -3597,7 +3597,7 @@ func (r *reader) senderMenu(m *ui.Menu, addr, target string, msgID int64, sec go
 	}
 	m.Separator()
 	labelSubmenu(m, theme.Of(), r.p.a.labels, r.labelState, r.setLabel)
-	securitySubmenu(m, r.securityChecked(sec), func(reason string) { r.applySecurity(msgID, reason) })
+	securitySubmenu(m, r.p, sec, r.securityChecked(sec), func(reason string) { r.applySecurity(msgID, reason) })
 }
 
 func secWarningText(sec gomail.SecurityReport) string {
@@ -3623,6 +3623,8 @@ func (r *reader) secExplanation(sec gomail.SecurityReport) string {
 		return i18n.T("reader.security.manual_suspicious_desc")
 	case "manual_warning":
 		return i18n.T("reader.security.manual_warning_desc")
+	case gomail.ReasonTrusted:
+		return i18n.T("reader.security.trusted_desc")
 	}
 	switch sec.Status {
 	case gomail.SecurityCertifiedBrand:
@@ -3673,14 +3675,16 @@ func (r *reader) applySecurity(msgID int64, reason string) {
 }
 
 // securityItems are the classifications mail can be set to, in the reader's
-// menus and a mail row's; checked says which one it has.
-func securityItems(m *ui.Menu, checked func(reason string) bool, apply func(reason string)) {
+// menus and a mail row's; checked says which one it has. sec is the verdict
+// the sender can be trusted despite (trustItems).
+func securityItems(m *ui.Menu, p *mailPage, sec gomail.SecurityReport, checked func(reason string) bool, apply func(reason string)) {
 	item := func(label, icon, reason string) {
 		m.Item(i18n.T(label)).Icon(menuIcon(icon)).Checked(checked(reason)).OnClick(func() {
 			defer live.Bump()
 			apply(reason)
 		})
 	}
+	p.trustItems(m, sec)
 	item("mail.security.mark_safe", "circle-check", "manual_safe")
 	item("mail.security.mark_suspicious", "triangle-alert", "manual_suspicious")
 	item("mail.security.mark_warning", "skull", "manual_warning")
@@ -3689,8 +3693,8 @@ func securityItems(m *ui.Menu, checked func(reason string) bool, apply func(reas
 }
 
 // securitySubmenu is securityItems as a menu's submenu.
-func securitySubmenu(m *ui.Menu, checked func(reason string) bool, apply func(reason string)) {
-	m.Submenu(i18n.T("mail.menu.security"), func(sm *ui.Menu) { securityItems(sm, checked, apply) }).Icon(menuIcon("shield"))
+func securitySubmenu(m *ui.Menu, p *mailPage, sec gomail.SecurityReport, checked func(reason string) bool, apply func(reason string)) {
+	m.Submenu(i18n.T("mail.menu.security"), func(sm *ui.Menu) { securityItems(sm, p, sec, checked, apply) }).Icon(menuIcon("shield"))
 }
 
 func (r *reader) securityChecked(sec gomail.SecurityReport) func(string) bool {
@@ -3709,7 +3713,7 @@ func (r *reader) securityBadge(msgID int64, sec gomail.SecurityReport) {
 	iconName, label, color := secVisual(t, sec)
 	mark := kit.Pressable(kit.PressableOpts{}).Style(style.NoShrink(true)).Label(label).Style(style.Radius(t.Radius.Sm)).Style(style.Padding(th.Space(0.5), th.Space(1)))
 	mark.Menu(func(m *ui.Menu) {
-		securityItems(m, r.securityChecked(sec), func(reason string) { r.applySecurity(msgID, reason) })
+		securityItems(m, r.p, sec, r.securityChecked(sec), func(reason string) { r.applySecurity(msgID, reason) })
 	})
 	mark.Children(func() {
 		ui.Icon(icons.Fill(iconName)).Style(style.Width(theme.IconXs), style.Height(theme.IconXs)).Style(style.TextColor(color))
@@ -3758,6 +3762,8 @@ func secVisual(t theme.Tokens, sec gomail.SecurityReport) (iconName string, labe
 		return "triangle-alert-fill", i18n.T("reader.security.manual_suspicious_badge"), t.WarningText
 	case "manual_warning":
 		return "skull-fill", i18n.T("reader.security.manual_warning_badge"), t.DangerText
+	case gomail.ReasonTrusted:
+		return "circle-check-fill", i18n.T("reader.security.trusted_badge"), t.Muted
 	}
 	switch sec.Status {
 	case gomail.SecurityCertifiedBrand:

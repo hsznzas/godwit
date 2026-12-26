@@ -3013,5 +3013,16 @@
   "settings_quiet_rows": "控えめな行",
   "settings_quiet_rows_help": "ニュースレターや自動通知を薄い 1 行で表示します。支払いのメールは常に通常表示です",
   "cleanup_protect_payment": "支払い・請求書・領収書：アーカイブのみ、削除しません",
-  "mcp_cleanup_protected_payment": "保護：支払い、アーカイブのみ"
+  "mcp_cleanup_protected_payment": "保護：支払い、アーカイブのみ",
+  "mail_security_trust": "{arg1} を常に信頼",
+  "mail_security_trust_domain": "{arg1} の全員を常に信頼",
+  "mail_security_untrust": "{arg1} の信頼を解除",
+  "mail_security_trusted": "今後 {arg1} を信頼します",
+  "mail_security_untrusted": "{arg1} の信頼を解除しました",
+  "reader_security_trusted_badge": "あなたが信頼済み",
+  "reader_security_trusted_desc": "この差出人を信頼しており、このメールには信頼したメールと同じ署名があります。",
+  "settings_security_trusted": "信頼する差出人",
+  "settings_security_trusted_help": "信頼したメールと同じ署名がある限り警告は表示されません。偽装メールには引き続き警告します",
+  "settings_security_trusted_domain": "このドメインの全員",
+  "settings_security_trusted_remove": "削除"
 }

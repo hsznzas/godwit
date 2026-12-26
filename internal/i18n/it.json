@@ -3013,5 +3013,16 @@
   "settings_quiet_rows": "Righe discrete",
   "settings_quiet_rows_help": "Newsletter e avvisi automatici occupano una riga attenuata. I pagamenti restano sempre grandi",
   "cleanup_protect_payment": "Pagamenti, fatture e ricevute: solo archiviati, mai eliminati",
-  "mcp_cleanup_protected_payment": "Protetto: pagamento, solo archiviato"
+  "mcp_cleanup_protected_payment": "Protetto: pagamento, solo archiviato",
+  "mail_security_trust": "Considera sempre attendibile {arg1}",
+  "mail_security_trust_domain": "Considera sempre attendibili tutti in {arg1}",
+  "mail_security_untrust": "Non considerare più attendibile {arg1}",
+  "mail_security_trusted": "{arg1} è attendibile da ora in poi",
+  "mail_security_untrusted": "{arg1} non è più attendibile",
+  "reader_security_trusted_badge": "Attendibile per te",
+  "reader_security_trusted_desc": "Ti fidi di questo mittente e questa email ha la stessa firma di quella che hai ritenuto attendibile.",
+  "settings_security_trusted": "Mittenti attendibili",
+  "settings_security_trusted_help": "Le loro email non mostrano avvisi finché hanno la stessa firma. Una falsificata ti avvisa comunque",
+  "settings_security_trusted_domain": "Tutti in questo dominio",
+  "settings_security_trusted_remove": "Rimuovi"
 }

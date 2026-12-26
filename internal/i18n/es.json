@@ -3013,5 +3013,16 @@
   "settings_quiet_rows": "Filas discretas",
   "settings_quiet_rows_help": "Los boletines y avisos automáticos ocupan una línea atenuada en la bandeja. Los pagos siempre van a tamaño completo",
   "cleanup_protect_payment": "Pagos, facturas y recibos: solo se archivan, nunca se eliminan",
-  "mcp_cleanup_protected_payment": "Protegido: pago, solo se archiva"
+  "mcp_cleanup_protected_payment": "Protegido: pago, solo se archiva",
+  "mail_security_trust": "Confiar siempre en {arg1}",
+  "mail_security_trust_domain": "Confiar siempre en todos los de {arg1}",
+  "mail_security_untrust": "Dejar de confiar en {arg1}",
+  "mail_security_trusted": "{arg1} es de confianza a partir de ahora",
+  "mail_security_untrusted": "{arg1} ya no es de confianza",
+  "reader_security_trusted_badge": "De confianza para ti",
+  "reader_security_trusted_desc": "Confías en este remitente y este correo lleva la misma firma que aquel en el que confiaste.",
+  "settings_security_trusted": "Remitentes de confianza",
+  "settings_security_trusted_help": "Su correo no muestra advertencias mientras lleve la misma firma que el que aprobaste. Uno falsificado sigue avisándote",
+  "settings_security_trusted_domain": "Todos los de este dominio",
+  "settings_security_trusted_remove": "Quitar"
 }

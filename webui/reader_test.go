@@ -1560,22 +1560,22 @@ func TestReaderBodyCarriesCollapseQuotes(t *testing.T) {
 	k := f.page(m.ID)
 	b, err := f.load(k)
 	require.NoError(t, err)
-	assert.False(t, b.CollapseQuotes, "off by default")
+	assert.True(t, b.CollapseQuotes, "on by default")
 
 	st, err := f.e.Svc.GetSettings(t.Context())
 	require.NoError(t, err)
-	st.CollapseQuotes = true
+	st.CollapseQuotes = false
 	st, err = f.e.Svc.SetSettings(t.Context(), st)
 	require.NoError(t, err)
 	f.r.SettingsChanged(st)
 
 	// Already-bound page receives the updated preference and cached Load reflects it too.
 	emitted := f.waitEmitted(t, k)
-	assert.True(t, emitted.CollapseQuotes)
+	assert.False(t, emitted.CollapseQuotes)
 	assert.Greater(t, emitted.Version, b.Version)
 	cached, err := f.load(k)
 	require.NoError(t, err)
-	assert.True(t, cached.CollapseQuotes)
+	assert.False(t, cached.CollapseQuotes)
 	assert.Equal(t, emitted.Version, cached.Version)
 
 	// Unrelated settings changes update Theme without re-emitting the body.

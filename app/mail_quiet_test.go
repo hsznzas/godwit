@@ -130,13 +130,16 @@ func TestRowActions(t *testing.T) {
 	if got := count("Your invoice"); got != 2 {
 		t.Errorf("a payment has %d buttons, want Star and Archive", got)
 	}
-	if got := count("Lunch"); got != 3 {
-		t.Errorf("a mail has %d buttons, want Star, Archive and Quiet", got)
+	if got := count("Lunch"); got != 4 {
+		t.Errorf("a mail has %d buttons, want Star, Archive, Delete and Quiet", got)
 	}
 	if got := len(p.rowActions(items["Lunch"], nil)); got != 0 {
 		t.Errorf("a row that only shows has %d buttons", got)
 	}
 	acts := p.rowActions(items["Lunch"], func() {})
-	h.post(acts[1].do)
-	h.waitMail("lunch archived", func() bool { return quietItems(h)["Lunch"].Subject == "" })
+	if acts[2].label != i18n.T("mail.action.delete") {
+		t.Fatalf("the third button is %q", acts[2].label)
+	}
+	h.post(acts[2].do)
+	h.waitMail("lunch in the Trash", func() bool { return quietItems(h)["Lunch"].Subject == "" })
 }

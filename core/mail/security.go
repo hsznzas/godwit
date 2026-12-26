@@ -2,7 +2,6 @@ package mail
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"crypto/x509"
 	"encoding/asn1"
@@ -19,7 +18,6 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/emersion/go-msgauth/authres"
 	"golang.org/x/net/publicsuffix"
 	"golang.org/x/text/unicode/norm"
 )
@@ -83,6 +81,10 @@ type SecurityReport struct {
 	DMARCPass          bool
 	BIMIPass           bool
 	SuspiciousMismatch bool
+	// Address is the sender's, and Evidence what its mail is recognized by
+	// (authChecks.evidence, TrustedBy).
+	Address  string `json:",omitempty"`
+	Evidence string `json:",omitempty"`
 }
 
 type brandEntry struct {
@@ -545,9 +547,12 @@ func EvaluateSecurity(from string, authResults string) SecurityReport {
 		return SecurityReport{Status: SecurityNeutral}
 	}
 
+	auth := readAuthChecks(domain, authResults)
 	report := SecurityReport{
 		Status:       SecurityNeutral,
 		ActualDomain: domain,
+		Address:      addr,
+		Evidence:     auth.evidence(authResults),
 	}
 
 	// Structural indicators: intentional zero-width evasion and disposable DGA domains
@@ -590,62 +595,16 @@ func EvaluateSecurity(from string, authResults string) SecurityReport {
 		}
 	}
 
-	// 3. Parse Authentication-Results header if present (RFC 8601 aligned)
-	var dkimPass, spfPass, dmarcPass, bimiPass bool
-	var dkimFail, spfFail, dmarcFail bool
-
-	if authResults != "" {
-		authservID, results, err := parseSecurityAuthenticationResults(authResults)
-		authservID = strings.TrimSpace(strings.ToLower(authservID))
-		if err == nil && authservID != "" {
-			for _, res := range results {
-				switch r := res.(type) {
-				case *authres.DMARCResult:
-					dmarcDomain := strings.ToLower(strings.TrimSpace(r.From))
-					aligned := dmarcDomain != "" && (dmarcDomain == domain || strings.HasSuffix(domain, "."+dmarcDomain) || strings.HasSuffix(dmarcDomain, "."+domain))
-					if aligned && r.Value == authres.ResultPass {
-						dmarcPass = true
-					} else if (aligned || dmarcDomain == "") && r.Value == authres.ResultFail {
-						dmarcFail = true
-					}
-				case *authres.DKIMResult:
-					dkimDomain := strings.ToLower(cmp.Or(r.Domain, strings.TrimPrefix(r.Identifier, "@")))
-					if at := strings.LastIndex(dkimDomain, "@"); at >= 0 {
-						dkimDomain = dkimDomain[at+1:]
-					}
-					aligned := dkimDomain != "" && (dkimDomain == domain || strings.HasSuffix(domain, "."+dkimDomain) || strings.HasSuffix(dkimDomain, "."+domain))
-					if aligned && r.Value == authres.ResultPass {
-						dkimPass = true
-					} else if (aligned || dkimDomain == "") && r.Value == authres.ResultFail {
-						dkimFail = true
-					}
-				case *authres.SPFResult:
-					spfDomain := strings.ToLower(cmp.Or(r.From, r.Helo))
-					if at := strings.LastIndex(spfDomain, "@"); at >= 0 {
-						spfDomain = spfDomain[at+1:]
-					}
-					aligned := spfDomain != "" && (spfDomain == domain || strings.HasSuffix(domain, "."+spfDomain) || strings.HasSuffix(spfDomain, "."+domain))
-					if aligned && r.Value == authres.ResultPass {
-						spfPass = true
-					} else if (aligned || spfDomain == "") && (r.Value == authres.ResultFail || r.Value == authres.ResultHardFail) {
-						spfFail = true
-					}
-				}
-			}
-		}
-	}
-
+	// 3. The receiving service's checks (readAuthChecks).
 	// A bimi=pass header alone does not prove a mark certificate was validated.
-	if dmarcPass {
-		bimiPass = cachedBIMI(domain)
-	}
+	bimiPass := auth.dmarcPass && cachedBIMI(domain)
 
-	report.DKIMPass = dkimPass
-	report.SPFPass = spfPass
-	report.DMARCPass = dmarcPass
+	report.DKIMPass = auth.dkimPass
+	report.SPFPass = auth.spfPass
+	report.DMARCPass = auth.dmarcPass
 	report.BIMIPass = bimiPass
 
-	if dmarcFail || (spfFail && dkimFail) {
+	if (auth.dmarcFail || auth.spfFail && auth.dkimFail) && !auth.workspacePass {
 		report.Status = SecurityFraud
 		report.WarningKind = WarnAuthFailed
 		return report
@@ -656,7 +615,7 @@ func EvaluateSecurity(from string, authResults string) SecurityReport {
 	// a differing product/organization name alone (e.g. AFFiNE Team on everything.info)
 	// does NOT prevent verification.
 	// Only if the domain is NOT authenticated, or has an unresolved mismatch, it falls to NeedsReview (Gelb) or Warning (Rot).
-	isAuthDomain := (dmarcPass || dkimPass) && !IsFreemail(domain) && !hasSuspiciousDomain
+	isAuthDomain := (auth.dmarcPass || auth.dkimPass || auth.workspacePass) && !IsFreemail(domain) && !hasSuspiciousDomain
 
 	// A brand name on an authenticated domain of its own may be a domain the
 	// list misses (amazonaws.com once): review, not fraud.
@@ -694,13 +653,13 @@ func EvaluateSecurity(from string, authResults string) SecurityReport {
 	}
 
 	// Stufe 3: Certified Brand (DMARC pass + valid BIMI/VMC)
-	if dmarcPass && bimiPass {
+	if bimiPass {
 		report.Status = SecurityCertifiedBrand
 		return report
 	}
 
 	// Stufe 2: Verified Domain (DMARC or DKIM pass on legitimate domain)
-	if dmarcPass || dkimPass {
+	if auth.dmarcPass || auth.dkimPass {
 		report.Status = SecurityVerifiedDomain
 		return report
 	}
@@ -777,8 +736,11 @@ func IsManualSecurity(reason string) bool {
 // DBToSecurityReport restores a SecurityReport from stored DB values and raw header info.
 func DBToSecurityReport(from, authResults, status, reason string) SecurityReport {
 	if status == "neutral" {
-		rep := EvaluateSecurity(from, "")
-		return SecurityReport{Status: SecurityNeutral, Reason: reason, ActualDomain: rep.ActualDomain}
+		if reason != ReasonTrusted && !IsManualSecurity(reason) {
+			authResults = "" // read only for what the user can change
+		}
+		rep := EvaluateSecurity(from, authResults)
+		return SecurityReport{Status: SecurityNeutral, Reason: reason, ActualDomain: rep.ActualDomain, Address: rep.Address, Evidence: rep.Evidence}
 	}
 	rep := EvaluateSecurity(from, authResults)
 	rep.Reason = reason

@@ -3013,5 +3013,16 @@
   "settings_quiet_rows": "Lignes discrètes",
   "settings_quiet_rows_help": "Les newsletters et avis automatiques tiennent sur une ligne estompée. Les paiements restent toujours en grand",
   "cleanup_protect_payment": "Paiements, factures et reçus : archivés seulement, jamais supprimés",
-  "mcp_cleanup_protected_payment": "Protégé : paiement, archivé seulement"
+  "mcp_cleanup_protected_payment": "Protégé : paiement, archivé seulement",
+  "mail_security_trust": "Toujours faire confiance à {arg1}",
+  "mail_security_trust_domain": "Toujours faire confiance à tout le monde chez {arg1}",
+  "mail_security_untrust": "Ne plus faire confiance à {arg1}",
+  "mail_security_trusted": "{arg1} est désormais de confiance",
+  "mail_security_untrusted": "{arg1} n’est plus de confiance",
+  "reader_security_trusted_badge": "Approuvé par vous",
+  "reader_security_trusted_desc": "Vous faites confiance à cet expéditeur, et cet e-mail porte la même signature que celui que vous avez approuvé.",
+  "settings_security_trusted": "Expéditeurs de confiance",
+  "settings_security_trusted_help": "Leurs e-mails n’affichent aucun avertissement tant qu’ils portent la même signature. Un faux vous avertit toujours",
+  "settings_security_trusted_domain": "Tout le monde sur ce domaine",
+  "settings_security_trusted_remove": "Retirer"
 }

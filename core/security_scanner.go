@@ -100,6 +100,9 @@ func (s *Service) scanSecurityBatch(ctx context.Context) (int, error) {
 	if err := s.requeueListMail(ctx); err != nil {
 		return 0, err
 	}
+	if err := s.requeueVerdicts(ctx, st.TrustedSenders); err != nil {
+		return 0, err
+	}
 
 	// Immediately mark any excluded folders (sent, drafts, trash) as scanned neutral if not already.
 	now := time.Now().Unix()
@@ -213,9 +216,17 @@ func (s *Service) scanSecurityBatch(ctx context.Context) (int, error) {
 			secReason = "bimi_dns"
 		}
 
+		// The user's trust in the sender takes a warning away and spares the
+		// content scan; a verified sender keeps its badge. An unverified one is
+		// marked too, so that taking the trust back scans its content.
+		trusted := len(gomail.TrustedBy(st.TrustedSenders, gomail.EvaluateSecurity(fromAddr, authResults))) > 0
+		if trusted && slices.Contains([]string{"warning", "needs_review", "neutral"}, secStatus) {
+			secStatus, secReason = "neutral", gomail.ReasonTrusted
+		}
+
 		// Step 2: content scan by the configured judge model, for unverified mail only.
 		// Native verdicts (authenticated senders, spoofing warnings) are never changed.
-		if !isOwnEmail && (judge != nil || judgeErr != nil) && (secStatus == "neutral" || secStatus == "needs_review") {
+		if !isOwnEmail && !trusted && (judge != nil || judgeErr != nil) && (secStatus == "neutral" || secStatus == "needs_review") {
 			if judgeErr != nil {
 				scanErr = errors.Join(scanErr, judgeErr)
 				continue

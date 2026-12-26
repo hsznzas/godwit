@@ -3013,5 +3013,16 @@
   "settings_quiet_rows": "Ciche wiersze",
   "settings_quiet_rows_help": "Newslettery i automatyczne powiadomienia zajmują jeden wyblakły wiersz. Płatności zawsze pozostają duże",
   "cleanup_protect_payment": "Płatności, rachunki i paragony: tylko archiwizowane, nigdy usuwane",
-  "mcp_cleanup_protected_payment": "Chronione: płatność, tylko archiwizacja"
+  "mcp_cleanup_protected_payment": "Chronione: płatność, tylko archiwizacja",
+  "mail_security_trust": "Zawsze ufaj {arg1}",
+  "mail_security_trust_domain": "Zawsze ufaj wszystkim z {arg1}",
+  "mail_security_untrust": "Przestań ufać {arg1}",
+  "mail_security_trusted": "Od teraz {arg1} jest zaufany",
+  "mail_security_untrusted": "{arg1} nie jest już zaufany",
+  "reader_security_trusted_badge": "Zaufany przez Ciebie",
+  "reader_security_trusted_desc": "Ufasz temu nadawcy, a ta wiadomość ma ten sam podpis co ta, której zaufano.",
+  "settings_security_trusted": "Zaufani nadawcy",
+  "settings_security_trusted_help": "Ich poczta nie pokazuje ostrzeżeń, dopóki ma ten sam podpis. Przed podrobioną nadal ostrzegamy",
+  "settings_security_trusted_domain": "Wszyscy z tej domeny",
+  "settings_security_trusted_remove": "Usuń"
 }

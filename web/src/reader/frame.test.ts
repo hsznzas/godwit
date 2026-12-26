@@ -813,3 +813,119 @@ test("a Word signature box of Label: value lines at the end of the mail is no re
   expect(w.querySelector("details")).toBeNull();
   expect(w.textContent).toContain("Email:");
 });
+
+// The shapes real replies arrive in. foldText is what the button hides, shown what stays.
+const parts = (html: string) => {
+  const w = folded({ html });
+  const fold = w.querySelector("details.godwit-quote-fold");
+  const hidden = fold?.textContent ?? "";
+  fold?.remove();
+  return { hidden, shown: w.textContent ?? "" };
+};
+const webHeader = (id = "divRplyFwdMsg") =>
+  `<div id="${id}" dir="ltr"><b>From:</b> A &lt;a@x.example&gt;<br><b>Sent:</b> Thursday<br><b>To:</b> B<br><b>Subject:</b> Re: x</div>`;
+
+test("a reply from Outlook mobile folds from its advertisement on, nested quotes and all", () => {
+  const { hidden, shown } = parts(
+    '<div dir="rtl">حياكم الله</div><div><br></div>' +
+      '<div id="ms-outlook-mobile-signature">احصل على <a data-href="https://aka.ms/x">Outlook for Android</a></div>' +
+      `<hr>${webHeader()}<div>older mail</div><blockquote>oldest mail</blockquote><div>its signature</div>`,
+  );
+  expect(shown).toBe("حياكم الله");
+  for (const s of ["Outlook for Android", "older mail", "oldest mail", "its signature"])
+    expect(hidden).toContain(s);
+});
+
+test("a signature the sender wrote in Outlook mobile stays shown", () => {
+  const { shown } = parts(
+    `<div>Yes.</div><div id="ms-outlook-mobile-signature">Sara, Finance</div><hr>${webHeader("x_divRplyFwdMsg")}<div>older</div>`,
+  );
+  expect(shown).toBe("Yes.Sara, Finance");
+});
+
+test("a reply header with no id folds under its rule, and older mail outside its box with it", () => {
+  const { hidden, shown } = parts(
+    `<div><div>Agreed.</div><hr>${webHeader("").replace(' id=""', "")}</div><div>older mail</div>`,
+  );
+  expect(shown).toBe("Agreed.");
+  expect(hidden).toContain("older mail");
+});
+
+test("what follows a quote stays shown under the button", () => {
+  const { hidden, shown } = parts(
+    '<p>Hi Noha</p><div class="gmail_quote"><div class="gmail_attr">On Mon, Fares wrote:</div>' +
+      "<blockquote>Dear Noha</blockquote></div><p>Confidential notice</p>",
+  );
+  expect(hidden).toContain("Dear Noha");
+  expect(shown).toBe("Hi NohaConfidential notice");
+});
+
+test.each([
+  [
+    "between quotes",
+    "<p>See below</p><blockquote>one</blockquote><p>my answer</p><blockquote>two</blockquote><p>bye</p>",
+  ],
+  [
+    "inside the client's wrapper",
+    '<p>See below</p><div class="gmail_quote"><blockquote>one</blockquote><p>my answer</p><blockquote>two</blockquote></div>',
+  ],
+])("replies written %s are never hidden", (_, html) => {
+  expect(parts(html).hidden).toBe("");
+});
+
+test("a mail that is not folded comes back as it came", () => {
+  const html = `<div><hr>${webHeader()}</div><div>older mail</div>`;
+  const w = folded({ html });
+  expect(w.innerHTML).toBe(html);
+});
+
+test("an Arabic lead folds with the quote under it", () => {
+  const { shown } = parts(
+    "<p>شكرا</p><div>في الخميس، 24 ديسمبر 2026 كتب محمد &lt;m@x.example&gt;:</div><blockquote>مرحبا</blockquote>",
+  );
+  expect(shown).toBe("شكرا");
+});
+
+test("plain text from Outlook folds at its reply header", () => {
+  const plain = `Agreed.\n\n${"_".repeat(32)}\nFrom: A <a@x.example>\nSent: Thursday\nTo: B\nSubject: Re: x\n\nolder mail`;
+  const w = folded({ html: "", plain });
+  expect(w.querySelector("details.godwit-quote-fold")?.textContent).toContain("older mail");
+  const note = `Agreed.\n${"_".repeat(32)}\nNote: a\nTime: b\nPlace: c`;
+  expect(folded({ html: "", plain: note }).querySelector("details")).toBeNull();
+});
+
+test.each([
+  ["a quotation in it", "<p>Our CEO said:</p><blockquote>We refund.</blockquote><p>Details.</p>"],
+  [
+    "a quotation made with Gmail's button",
+    '<p>He said</p><blockquote class="gmail_quote">We refund.</blockquote><p>Details.</p>',
+  ],
+  [
+    "an Arabic sentence before a quotation",
+    "<p>مرحبا</p><p>لقد كتبت لكم ملاحظاتي على التقرير:</p><blockquote>one</blockquote><p>شكرا</p>",
+  ],
+  [
+    "an Arabic answer between quotes",
+    '<p>مرحبا</p><div class="gmail_quote"><blockquote>one</blockquote><p>كتبت ردي على النقطة الأولى أدناه:</p><blockquote>two</blockquote></div>',
+  ],
+  [
+    "a trip under a rule",
+    "<p>Hello</p><hr><p>From: Riyadh<br>To: Jeddah<br>Date: 3 May<br>Please confirm.</p>",
+  ],
+])("the sender's own text stays open: %s", (_, html) => {
+  expect(parts(html).hidden).toBe("");
+});
+
+test("words after the box of an Outlook reply stay shown", () => {
+  const { hidden, shown } = parts(
+    `<p>hi</p><div><p>x</p>${webHeader()}<div>older mail</div></div><p>PS mine</p>`,
+  );
+  expect(hidden).toContain("older mail");
+  expect(shown).toContain("PS mine");
+});
+
+test("a trip in plain text stays open", () => {
+  const plain =
+    "Hello\n\n--- Trip ---\nFrom: Riyadh\nTo: Jeddah\nDate: 3 May\nPlease confirm by Tuesday.";
+  expect(folded({ html: "", plain }).querySelector("details")).toBeNull();
+});

@@ -145,6 +145,8 @@ const (
 	NameMaxWidth          = 136
 	QuietAvatar           = 18  // a quiet row's avatar
 	RowAction             = 20  // a button of a list row, shown on hover
+	RowDot                = 8   // the unread dot of a list row
+	RowDotGutter          = 18  // the right edge of a list row, which holds its dot
 	ListMinWidth          = 280 // the narrowest and widest a drag makes it
 	ListMaxWidth          = 560
 	TopBarHeight          = 44  // the top bar's least height
