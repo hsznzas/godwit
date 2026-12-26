@@ -537,7 +537,7 @@ func condEditor(conds *[]core.RuleCondition, match *string, o condEditorOpts) {
 
 	ui.Column().Style(style.Width(style.Fill), style.Gap(theme.SectionGap)).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Padding(0, th.Space(4), 0, th.Space(4))).Children(func() {
-			kit.Text(o.title, t.Text.Sm).Style(style.FontWeight(500)).Style(style.Grow(1))
+			markedTitle(o.title).Style(style.Grow(1))
 			if count > 0 {
 				kit.Button(i18n.T("settings.rules.cond_group.add"), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeXs, Icon: "plus", Disabled: noGroupRoom}).
 					Style(style.TextColor(t.Muted)).Style(style.NoShrink(true)).OnClick(func() { defer live.Bump(); addCondGroup(conds, match) })
@@ -656,11 +656,11 @@ type ruleActionDrag int
 // draggable action rows separated by inset hairlines.
 func (v *rulesView) thenSection(labels []kit.Option[string]) {
 	c := ui.Current()
-	t, th := theme.Of(), ui.Untrack(c.Theme)
+	th := ui.Untrack(c.Theme)
 	d := &v.edit.Doc
 	ui.Column().Style(style.Width(style.Fill), style.Gap(theme.SectionGap)).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Padding(0, th.Space(4), 0, th.Space(4))).Children(func() {
-			kit.Text(i18n.T("settings.rules.then"), t.Text.Sm).Style(style.FontWeight(500)).Style(style.Grow(1))
+			markedTitle(i18n.T("settings.rules.then")).Style(style.Grow(1))
 			v.addActionButton()
 		})
 		rows := make([]func(), len(d.Actions))
@@ -836,8 +836,8 @@ func (v *rulesView) preview() {
 	c := ui.Current()
 	t, th := theme.Of(), ui.Untrack(c.Theme)
 	ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.Padding(th.Space(8), th.Space(6), th.Space(6), th.Space(2)), style.Gap(th.Space(2))).Children(func() {
-		ui.Row().Style(style.Width(style.Fill), style.Align(style.Baseline), style.Gap(th.Space(2)), style.Padding(0, th.Space(2), 0, th.Space(2))).Children(func() {
-			kit.Text(i18n.T("settings.rules.preview"), t.Text.Sm).Style(style.FontWeight(500)).Style(style.Grow(1))
+		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(th.Space(2)), style.Padding(0, th.Space(2), 0, th.Space(2))).Children(func() {
+			markedTitle(i18n.T("settings.rules.preview")).Style(style.Grow(1))
 			kit.Text(i18n.Tf("settings.rules.preview.recent", core.RulePreviewDays), t.Text.Xs).Style(style.TextColor(t.Muted))
 		})
 		p := v.prev

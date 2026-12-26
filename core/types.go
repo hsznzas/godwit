@@ -57,7 +57,7 @@ type Account struct {
 	Email, Name, Alias, Signature, Username string // Signature is SignatureID's (Signature.HTML), "" for none
 	SendUsername                            string // the sending server's own username, "" Username
 	SignatureID                             int64  // its default signature, 0 none
-	Icon                                    string // '' the provider's mark, label:<name>, brand:<provider id> or image:<n> (AccountIcon)
+	Icon                                    string // '' the provider's mark, label:<name>[:<color>], brand:<provider id> or image:<n> (AccountIcon)
 	AIInstructions                          string // the user's facts and guidelines for Wit drafting from this account
 	IsDefault                               bool
 	LabelKeywords                           bool // labels and the server's IMAP keywords follow each other (ADR 0035)
@@ -167,7 +167,7 @@ type AccountPatch struct {
 	Sync                   *SyncRange
 	IMAPPollMinutes        *int
 	Servers                *ServerSettings
-	Icon                   *string // '', label:<name> or brand:<provider id>
+	Icon                   *string // '', label:<name>[:<color>] or brand:<provider id>
 	IconImage              []byte  // an uploaded png, jpeg, gif, webp or svg: Icon becomes image:<n>
 	AIInstructions         *string // trimmed, at most MaxAIInstructions runes
 	LabelKeywords          *bool   // turning it on imports the server's keywords at once

@@ -1404,6 +1404,7 @@ func (p *settingsPage) dialogParts() (d accountDialog, ok bool) {
 					})
 				})
 			})
+			p.iconColors()
 			var brands, symbols []iconChoice
 			for _, id := range icons.Brands() {
 				name := id
@@ -1414,8 +1415,16 @@ func (p *settingsPage) dialogParts() (d accountDialog, ok bool) {
 				brands = append(brands, iconChoice{"brand:" + id, name, func() { markTile(b, theme.MarkMd) }})
 			}
 			for _, name := range core.LabelIcons {
-				symbols = append(symbols, iconChoice{"label:" + name, name, func() {
-					ui.Icon(icons.Get("label-"+name)).Style(style.Width(theme.IconLg), style.Height(theme.IconLg))
+				key := "label:" + name
+				tint := theme.Of().Foreground
+				if on, color, ok := core.LabelAccountIcon(p.iconSelected); ok {
+					if key += ":" + color; on == name {
+						key = p.iconSelected // with no color picked, still the one chosen
+						tint = theme.Of().Label(color).Text
+					}
+				}
+				symbols = append(symbols, iconChoice{key, name, func() {
+					ui.Icon(icons.Get("label-"+name)).Style(style.Width(theme.IconLg), style.Height(theme.IconLg), style.TextColor(tint))
 				}})
 			}
 			kit.Field(i18n.T("settings.account.icon.brands"), "", "", func() { p.iconGrid(brands) })
@@ -1469,7 +1478,33 @@ func (p *settingsPage) iconGrid(choices []iconChoice) {
 	})
 }
 
-// pickIcon selects icon (” or label:<name>) in the icon dialog, over an upload.
+// iconColors is the icon dialog's colors for a label icon: a dot each, the
+// one it has ringed. Another icon taken keeps the color.
+func (p *settingsPage) iconColors() {
+	icon, color, ok := core.LabelAccountIcon(p.iconSelected)
+	if !ok || p.iconUpload != nil {
+		return
+	}
+	t, th := theme.Of(), ui.Untrack(ui.Current().Theme)
+	kit.Field(i18n.T("settings.labels.color"), "", "", func() {
+		ui.Row().Style(style.Justify(style.SpaceBetween)).Children(func() {
+			for _, name := range core.LabelColors {
+				on := name == color
+				ring := kit.Pressable(kit.PressableOpts{Bare: true, Selected: on, OnClick: func() { defer live.Bump(); p.pickIcon("label:" + icon + ":" + name) }}).
+					Label(i18n.T("label.color."+name)).Checked(on).
+					Style(style.Width(th.Space(6)), style.Height(th.Space(6)), style.Radius(th.Space(3)), style.Justify(style.Center), style.Align(style.Center))
+				if on {
+					ring.Style(style.BorderWidth(theme.LabelThumbRing), style.BorderColor(t.Label(name).Dot))
+				}
+				ring.Children(func() {
+					ui.Box().Style(style.Width(th.Space(4)), style.Height(th.Space(4)), style.Radius(th.Space(2)), style.Background(t.Label(name).Dot))
+				})
+			}
+		})
+	})
+}
+
+// pickIcon selects icon (”, label:<name>[:<color>] or brand:<id>) in the icon dialog, over an upload.
 func (p *settingsPage) pickIcon(icon string) {
 	p.iconSelected, p.iconUpload, p.iconPreview = icon, nil, nil
 }

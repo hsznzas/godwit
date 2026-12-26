@@ -7,7 +7,6 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/godwit-email/godwit/internal/i18n"
-	"github.com/godwit-email/godwit/internal/icons"
 	"github.com/godwit-email/godwit/internal/kit"
 	"github.com/godwit-email/godwit/internal/live"
 	"github.com/godwit-email/godwit/internal/theme"
@@ -31,29 +30,29 @@ var privacyPages = []string{"masking", "security", "images", "simplelogin", "net
 
 func isPrivacyPage(sec string) bool { return slices.Contains(privacyPages, sec) }
 
-// settingsPages are the pages' names (catalog keys) and sidebar icons, the
-// line style of each; the selected row shows its fill style where it has one.
-var settingsPages = map[string]struct{ title, icon string }{
-	"general":     {"settings.general", "settings"},
-	"signatures":  {"settings.signatures", "quill-pen"},
-	"labels":      {"settings.labels", "tag"},
-	"rules":       {"settings.rules", "filter"},
-	"storage":     {"settings.storage", "pie-chart-2"},
-	"shortcuts":   {"settings.shortcuts", "keyboard"},
-	"models":      {"settings.ai.tab.models", "brain-4"},
-	"features":    {"settings.ai", "sparkles"},
-	"skills":      {"settings.ext.sec.skills", "file-pen"},
-	"mcp":         {"settings.mcp", "cpu"},
-	"plugins":     {"settings.plugins", "puzzle"},
-	"clients":     {"settings.ai.tab.apps", "component"},
-	"masking":     {"settings.masking", "eye-off"},
-	"security":    {"settings.security", "shield-check"},
-	"images":      {"settings.remote_images", "image-off"},
-	"simplelogin": {"settings.simplelogin", "shield"},
-	"network":     {"settings.network", "globe"},
-	"blocked":     {"settings.blocked", "mail-forbid"},
-	"labs":        {"settings.labs", "flask"},
-	"about":       {"settings.about", "info"},
+// settingsPages are the pages' names (catalog keys), sidebar icons and the
+// icons' colors (theme.LabelNames), the line style of each; the selected row shows its fill style where it has one.
+var settingsPages = map[string]struct{ title, icon, color string }{
+	"general":     {"settings.general", "settings", "gray"},
+	"signatures":  {"settings.signatures", "quill-pen", "fuchsia"},
+	"labels":      {"settings.labels", "tag", "orange"},
+	"rules":       {"settings.rules", "filter", "teal"},
+	"storage":     {"settings.storage", "pie-chart-2", "emerald"},
+	"shortcuts":   {"settings.shortcuts", "keyboard", "indigo"},
+	"models":      {"settings.ai.tab.models", "brain-4", "violet"},
+	"features":    {"settings.ai", "sparkles", "amber"},
+	"skills":      {"settings.ext.sec.skills", "file-pen", "pink"},
+	"mcp":         {"settings.mcp", "cpu", "cyan"},
+	"plugins":     {"settings.plugins", "puzzle", "lime"},
+	"clients":     {"settings.ai.tab.apps", "component", "blue"},
+	"masking":     {"settings.masking", "eye-off", "orange"},
+	"security":    {"settings.security", "shield-check", "green"},
+	"images":      {"settings.remote_images", "image-off", "pink"},
+	"simplelogin": {"settings.simplelogin", "shield", "violet"},
+	"network":     {"settings.network", "globe", "cyan"},
+	"blocked":     {"settings.blocked", "mail-forbid", "red"},
+	"labs":        {"settings.labs", "flask", "fuchsia"},
+	"about":       {"settings.about", "info", "sky"},
 }
 
 // appSections are the app pages' keys, in the sidebar's order.
@@ -143,17 +142,6 @@ func (p *settingsPage) BreadcrumbUp() {
 	}
 }
 
-// pageIcon is a page row's icon: muted in the line style; selected, in the
-// foreground's fill style (the line style where the icon has none).
-func pageIcon(icon string, selected bool) {
-	t := theme.Of()
-	svg, color := icons.Get(icon), t.Muted
-	if selected {
-		svg, color = icons.FillOr(icon), t.Foreground
-	}
-	ui.Icon(svg).Style(s.Width(theme.Icon), s.Height(theme.Icon)).Style(s.TextColor(color))
-}
-
 // Sidebar: the accounts group (mail accounts and address books with no mail
 // account, each with its mark, a status dot and what it syncs, and 添加账户
 // in its title), then the pages, a group each. A search keeps the pages that
@@ -198,7 +186,7 @@ func (p *settingsPage) Sidebar() {
 					for _, sec := range pages {
 						b := kit.SidebarItem(kit.SidebarItemOpts{Selected: sec == cur, OnClick: func() { defer live.Bump(); a.navigate(Route{Page: PageSettings, Settings: sec}) }})
 						b.Children(func() {
-							pageIcon(settingsPages[sec].icon, sec == cur)
+							pageMark(sec).draw(theme.Icon, sec == cur)
 							ui.Text(pageName(sec))
 						})
 					}

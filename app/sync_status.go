@@ -474,7 +474,7 @@ func decodeIcon(ct string, data []byte) ui.ImageSource {
 	return nil
 }
 
-// accountIcon is an account's icon: its uploaded image, the label icon or
+// accountIcon is an account's icon: its uploaded image, the label icon in its color or
 // provider logo it chose, or else its own provider's mark (a local
 // archive's, an archive box).
 func (a *App) accountIcon(acc core.Account, size float32) {
@@ -490,14 +490,14 @@ func (a *App) accountIcon(acc core.Account, size float32) {
 			return
 		}
 	}
-	if name, ok := strings.CutPrefix(acc.Icon, "label:"); ok && slices.Contains(core.LabelIcons, name) {
+	if name, color, ok := core.LabelAccountIcon(acc.Icon); ok {
 		t := theme.Of()
 		iconSize := size * 0.8
 		if size <= theme.MarkSm {
 			iconSize = size
 		}
 		ui.Box().Style(style.Width(size), style.Height(size)).Style(style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-			ui.Icon(icons.Get("label-"+name)).Style(style.Width(iconSize), style.Height(iconSize)).Style(style.TextColor(t.Foreground))
+			ui.Icon(icons.Get("label-"+name)).Style(style.Width(iconSize), style.Height(iconSize)).Style(style.TextColor(t.Label(color).Text))
 		})
 		return
 	}

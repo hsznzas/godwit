@@ -53,12 +53,12 @@ func (p *palette) renderAccountIcon(acc core.Account, selected bool) {
 		}
 	}
 	t := theme.Of()
-	if name, ok := strings.CutPrefix(acc.Icon, "label:"); ok && slices.Contains(core.LabelIcons, name) {
+	if name, color, ok := core.LabelAccountIcon(acc.Icon); ok {
 		svg := icons.Get("label-" + name)
 		if selected {
 			svg = icons.FillOr("label-" + name)
 		}
-		ui.Icon(svg).Style(s.Width(theme.IconSm), s.Height(theme.IconSm)).Style(s.TextColor(t.Muted))
+		ui.Icon(svg).Style(s.Width(theme.IconSm), s.Height(theme.IconSm)).Style(s.TextColor(t.Label(color).Text))
 		return
 	}
 	svg := icons.Get("at")

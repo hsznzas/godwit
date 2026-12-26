@@ -23,6 +23,9 @@ func (k *ScrollKeeper) Track(el ui.Element, key any) ui.Element {
 	return el.TrackScroll(k.state)
 }
 
+// State is the scrolling of the container last tracked, nil before one is.
+func (k *ScrollKeeper) State() *ui.ScrollState { return k.state }
+
 // Reset forgets where the container was scrolled to: the next one starts at
 // its top, as a page opened again does.
 func (k *ScrollKeeper) Reset() { k.state, k.key = nil, nil }

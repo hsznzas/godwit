@@ -168,6 +168,8 @@ const (
 	RuleOpWidth           = 96   // a rule condition's comparison select
 	RuleActionWidth       = 200  // a rule action's kind select
 	SettingsMaxWidth      = 760  // a settings page's column
+	TOCMinMargin          = 56   // the margin beside that column its list of sections needs, as icons
+	TOCTitleMargin        = 130  // and with their titles
 	SettingsControlWidth  = 240  // a settings row's input or select (a select may grow to SettingsSelectMax)
 	SettingsSelectMax     = 280
 	ViewGroupNameWidth    = 200 // a view group's name in the view editor

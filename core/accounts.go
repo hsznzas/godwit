@@ -1193,10 +1193,29 @@ func (s *Service) AccountIcon(ctx context.Context, id int64) (AccountIcon, error
 	return AccountIcon{ContentType: store.Str(r[0]), Data: data}, nil
 }
 
-// validAccountIcon is whether icon may be set as is: ”, label:<name> or brand:<id>.
+// LabelAccountIcon is the label icon that an Account.Icon of
+// label:<name>[:<color>] names and its color, one of LabelColors: the icon's
+// own where none was picked. ok is false for any other icon.
+func LabelAccountIcon(icon string) (name, color string, ok bool) {
+	rest, ok := strings.CutPrefix(icon, "label:")
+	if !ok {
+		return "", "", false
+	}
+	name, color, picked := strings.Cut(rest, ":")
+	i := slices.Index(LabelIcons, name)
+	if i < 0 || picked && !slices.Contains(LabelColors, color) {
+		return "", "", false
+	}
+	if !picked {
+		color = LabelColors[1+i%(len(LabelColors)-1)] // but gray, the first
+	}
+	return name, color, true
+}
+
+// validAccountIcon is whether icon may be set as is: ”, label:<name>[:<color>] or brand:<id>.
 func validAccountIcon(icon string) bool {
-	if name, ok := strings.CutPrefix(icon, "label:"); ok {
-		return slices.Contains(LabelIcons, name)
+	if _, _, ok := LabelAccountIcon(icon); ok {
+		return true
 	}
 	if id, ok := strings.CutPrefix(icon, "brand:"); ok { // the GUI's marks, more than the providers': it falls back on unknown ones
 		return id != "" && strings.Trim(id, "abcdefghijklmnopqrstuvwxyz0123456789-") == ""

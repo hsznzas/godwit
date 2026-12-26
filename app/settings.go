@@ -64,7 +64,7 @@ type settingsPage struct {
 	secret        string             // the password dialog's field
 	client        clientForm         // the client dialog's OAuth client
 	showSecret    bool
-	iconSelected  string                                                                         // the icon dialog's chosen icon: '' or label:<name>
+	iconSelected  string                                                                         // the icon dialog's chosen icon, as Account.Icon
 	iconUpload    []byte                                                                         // the icon dialog's uploaded image, over iconSelected
 	iconPreview   ui.ImageSource                                                                 // iconUpload decoded
 	servers       serverForm                                                                     // the servers dialog's fields
@@ -135,7 +135,8 @@ type settingsPage struct {
 	starred    bool // the user starred Godwit, by gh
 	starring   bool // StarRepo runs
 
-	query string // the sidebar's search
+	query   string  // the sidebar's search
+	tocSeen tocSeen // the list of sections beside the page, as last measured
 
 	models       *modelsView
 	ext          *extView
@@ -376,7 +377,11 @@ func (p *settingsPage) content(th *ui.Theme) {
 			p.rules.editor()
 			return
 		}
-		p.scroll.Track(ui.ScrollView().Style(style.Grow(1)), sec).Children(func() {
+		toc := &pageTOC{mark: pageMark(sec)}
+		settingsTOC = toc
+		defer func() { settingsTOC = nil }()
+		page := p.scroll.Track(ui.ScrollView().Style(style.Grow(1)), sec)
+		page.Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Padding(th.Space(8))).Children(func() {
 				ui.Column().Style(style.Width(style.Fill), style.MaxWidth(theme.SettingsMaxWidth), style.AlignSelf(style.Center), style.Gap(th.Space(8))).Children(func() {
 					switch {
@@ -430,6 +435,7 @@ func (p *settingsPage) content(th *ui.Theme) {
 				})
 			})
 		})
+		toc.draw(sec, page, p.scroll.State(), &p.tocSeen)
 	}()
 }
 
@@ -473,10 +479,24 @@ func emptyCard(o kit.EmptyOpts) {
 	kit.Card(ui.Column().Style(style.Width(style.Fill)), kit.ToneOutline).Children(func() { kit.Empty(o) })
 }
 
-// sectionTitle is a settings section's title, inset as its card's rows.
+// sectionTitle is a settings section's title after its mark, inset as its
+// card's rows. It puts the section in the list beside the page.
 func sectionTitle(title string) ui.Element {
 	c := ui.Current()
-	return kit.Text(title, theme.Of().Text.Sm).Style(style.FontWeight(500)).Style(style.PaddingX(ui.Untrack(c.Theme).Space(4)))
+	row := markedTitle(title).Style(style.PaddingX(ui.Untrack(c.Theme).Space(4)))
+	if settingsTOC != nil {
+		settingsTOC.sections = append(settingsTOC.sections, tocSection{title, sectionMark(title), row})
+	}
+	return row
+}
+
+// markedTitle is a section's title after its mark.
+func markedTitle(title string) ui.Element {
+	th := ui.Untrack(ui.Current().Theme)
+	return ui.Row().Style(style.Align(style.Center), style.Gap(th.Space(2))).Children(func() {
+		sectionMark(title).draw(theme.Icon, false)
+		kit.Text(title, theme.Of().Text.Sm).Style(style.FontWeight(500), style.Shrink(1), style.MinWidth(0))
+	})
 }
 
 // settingsCard is a section's card of rows, with hairlines between them: a
