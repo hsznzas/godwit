@@ -141,7 +141,9 @@ export function CleanupCard({
   const picked = items.filter((i) => checked.has(i.id));
   const pickedBytes = picked.reduce((s, i) => s + i.bytes, 0);
   const allLabel = t("cleanup.select_all", count(picked.length), formatBytes(pickedBytes));
-  const idsOf = (gs: CleanupCardGroup[]) => gs.flatMap((g) => g.items.map((i) => i.id));
+  // payment mail is only ever archived: it cannot be checked
+  const idsOf = (gs: CleanupCardGroup[]) =>
+    gs.filter((g) => g.protected !== "payment").flatMap((g) => g.items.map((i) => i.id));
   // checked: all of ids, indeterminate: some of them
   const box = (key: string, ids: number[], label: string, className?: string) => {
     const n = ids.filter((i) => checked.has(i)).length;
@@ -152,7 +154,7 @@ export function CleanupCard({
         aria-label={label}
         checked={all}
         indeterminate={n > 0 && !all}
-        disabled={busy}
+        disabled={busy || ids.length === 0}
         className={className}
         onCheckedChange={() =>
           setChecked((prev) => {
@@ -193,11 +195,7 @@ export function CleanupCard({
           htmlFor={`${uid}-all`}
           className="flex cursor-pointer select-none items-center gap-2 border-b-[0.5px] pb-2.5 text-muted-foreground text-xs"
         >
-          {box(
-            "all",
-            items.map((i) => i.id),
-            allLabel,
-          )}
+          {box("all", idsOf(l.groups), allLabel)}
           <span>{allLabel}</span>
         </label>
         {l.reason && (

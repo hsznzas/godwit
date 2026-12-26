@@ -619,6 +619,13 @@ func (p *settingsPage) accountView(acc core.Account) {
 			})
 		})
 		basic = append(basic, func() {
+			unifiedSwitch(acc, i18n.T("settings.unified"), i18n.T("settings.unified.help"), a.settings.UnifiedInboxHidden, func(m map[int64]bool) {
+				st := a.settings
+				st.UnifiedInboxHidden = m
+				a.changeSettings(st)
+			})
+		})
+		basic = append(basic, func() {
 			on := acc.IsDefault
 			kit.FieldWith(kit.FieldOpts{Horizontal: true, Switch: live.Sig(&on), Disabled: acc.IsDefault || acc.ReceiveOnly}, i18n.T("settings.account.make_default"), i18n.T("settings.account.make_default.help"), "", nil).OnChange(func() {
 				live.Sync()

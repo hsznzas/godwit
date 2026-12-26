@@ -24,6 +24,10 @@ func tint(t theme.Tokens, n float32) s.Color {
 	return t.HoverTint.Alpha(n)
 }
 
+// HoverSolid is a hovered List row's color, chosen or not, with nothing
+// showing through, for what is drawn over the row's text.
+func HoverSolid(t theme.Tokens) s.Color { return tint(t, 1).Over(t.Background) }
+
 // controlRadius is the corner of a control h high: Md under the default 32
 // (the 28 and 24 ones), Lg from there, so that a button, an input and a
 // select of one height, side by side, round alike.

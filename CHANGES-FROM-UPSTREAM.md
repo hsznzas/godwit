@@ -11,3 +11,9 @@ This is a modified copy of [Godwit](https://github.com/godwit-email/godwit)
 - Account sync: every account and its sign-in can be kept, encrypted, in one
   account's own mailbox, so another device gets them with a recovery code. Off
   by default. See `docs/adr/0072-account-sync-in-the-main-mailbox.md`.
+- A calmer inbox: list rows have a sender and a subject column and say how long
+  ago mail came; newsletters and automatic notices take one faded line; archive
+  and quiet buttons show on hover; All Inboxes names each row's account, and
+  Settings chooses which accounts it gathers.
+- Mail about a payment is never a quiet row and is never deleted by AI, by
+  programs or by a cleanup list; it can be archived.

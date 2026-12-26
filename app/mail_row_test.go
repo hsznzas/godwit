@@ -16,8 +16,8 @@ import (
 	"github.com/godwit-email/godwit/internal/theme"
 )
 
-// A row is the sender's avatar beside one column of text: who, the subject,
-// the snippet, and the labels under it, all at the column's left edge.
+// A row is the sender's avatar, the sender's column, and the mail's: the
+// subject, the snippet and the labels, all at that column's left edge.
 func TestMailRowAvatar(t *testing.T) {
 	h, _, m := labeledMail(t)
 	h.autoLabel(m.ID, "otp")
@@ -44,15 +44,15 @@ func TestMailRowAvatar(t *testing.T) {
 		t.Errorf("avatar at %v overlaps the text at %v", initial, who)
 	}
 	for name, x := range map[string]float32{"subject": subject.X, "snippet": snippet.X} {
-		if math.Abs(float64(x-who.X)) > 1 {
-			t.Errorf("%s at x %v, sender at x %v: want one text column", name, x, who.X)
+		if want := who.X + h.app.mail.nameWidth(); x < want || math.Abs(float64(x-subject.X)) > 1 {
+			t.Errorf("%s at x %v, want one column right of the sender's, past %v", name, x, want)
 		}
 	}
 	// The chip starts the column; its name follows its padding and icon.
-	if chip.X < who.X || chip.X-who.X > theme.LabelChip+theme.IconXs {
-		t.Errorf("chip name at x %v, sender at x %v: want the chip at the text column", chip.X, who.X)
+	if chip.X < subject.X || chip.X-subject.X > theme.LabelChip+theme.IconXs {
+		t.Errorf("chip name at x %v, subject at x %v: want the chip at the mail's column", chip.X, subject.X)
 	}
-	if !(who.Y < subject.Y && subject.Y < snippet.Y && snippet.Y < chip.Y) {
+	if !(math.Abs(float64(who.Y-subject.Y)) < 4 && subject.Y < snippet.Y && snippet.Y < chip.Y) {
 		t.Errorf("lines out of order: %v %v %v %v", who, subject, snippet, chip)
 	}
 }
@@ -141,11 +141,11 @@ func TestMailRowDateStaysOnOneLine(t *testing.T) {
 		return false
 	})
 	now := h.app.clock.Now()
-	longDate, ok := h.tt.Find(listTime(now, long.Date))
+	longDate, ok := h.tt.Find(rowTime(now, long.Date))
 	if !ok {
 		t.Fatalf("no date for the long row: %q", h.tt.Texts())
 	}
-	shortDate, ok := h.tt.Find(listTime(now, short.Date))
+	shortDate, ok := h.tt.Find(rowTime(now, short.Date))
 	if !ok {
 		t.Fatalf("no date for the short row: %q", h.tt.Texts())
 	}

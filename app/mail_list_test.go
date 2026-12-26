@@ -296,7 +296,7 @@ func TestThreadListShowsThreads(t *testing.T) {
 		return len(h.items()) == 1 && h.items()[0].Count == 3
 	})
 	h.see("3")
-	h.see("08:00")             // today: HH:mm
+	h.see(rowTime(h.clock.Now(), h.items()[0].Date))
 	h.see("alice@example.com") // a lone account is grouped too, as in the design
 	h.see("收件箱")
 	h.click("three")
@@ -2852,7 +2852,7 @@ func TestDelayedMailListedByArrival(t *testing.T) {
 	if it := h.items()[0]; it.Subject != "Delayed" || it.Date.Unix() != arrived.Unix() {
 		t.Fatalf("first is %q at %v, want Delayed at %v", it.Subject, it.Date, arrived)
 	}
-	h.see(listTime(now, arrived))
+	h.see(rowTime(now, arrived))
 	h.click("Delayed")
 	h.see(senderDate(now, sent))
 }

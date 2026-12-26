@@ -219,7 +219,12 @@ func (a *App) cleanupAccounts(l core.CleanupList) string {
 func cleanupGroups(l core.CleanupList, checked map[int64]bool, protOpen *bool) {
 	c := ui.Current()
 	t, th := theme.Of(), ui.Untrack(c.Theme)
+	locked := func(g core.CleanupGroup) bool { return g.Protected == core.ProtectPayment } // only ever archived
+	free := func(gs []core.CleanupGroup) []core.CleanupGroup {
+		return slices.DeleteFunc(slices.Clone(gs), locked)
+	}
 	allOn := func(gs []core.CleanupGroup) bool {
+		gs = free(gs)
 		for _, g := range gs {
 			for _, it := range g.Items {
 				if !checked[it.ID] {
@@ -227,10 +232,10 @@ func cleanupGroups(l core.CleanupList, checked map[int64]bool, protOpen *bool) {
 				}
 			}
 		}
-		return true
+		return len(gs) > 0
 	}
 	set := func(gs []core.CleanupGroup, on bool) {
-		for _, g := range gs {
+		for _, g := range free(gs) {
 			for _, it := range g.Items {
 				checked[it.ID] = on
 			}
@@ -238,7 +243,7 @@ func cleanupGroups(l core.CleanupList, checked map[int64]bool, protOpen *bool) {
 	}
 	check := func(gs []core.CleanupGroup, label string) {
 		on := allOn(gs)
-		kit.Checkbox(live.Sig(&on), "").Style(style.NoShrink(true)).Label(label).OnChange(func() {
+		kit.Checkbox(live.Sig(&on), "").Style(style.NoShrink(true)).Label(label).Disabled(len(free(gs)) == 0).OnChange(func() {
 			live.Sync()
 			defer live.Bump()
 			set(gs, on)

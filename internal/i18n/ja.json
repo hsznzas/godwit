@@ -3001,5 +3001,17 @@
   "error_account_sync_code": "This recovery code does not open the synced accounts in this mailbox.",
   "error_account_sync_exists": "This mailbox already has synced accounts.",
   "error_account_sync_none": "This mailbox has no synced accounts. Turn sync on first on the device that has your accounts.",
-  "error_account_sync_unsupported": "Only an account that receives over IMAP can keep your synced accounts."
+  "error_account_sync_unsupported": "Only an account that receives over IMAP can keep your synced accounts.",
+  "mail_ago_minutes": "{arg1} 分前",
+  "mail_ago_hours": "{arg1} 時間前",
+  "mail_action_quiet": "この差出人を控えめに表示",
+  "mail_action_unquiet": "この差出人を通常表示",
+  "mail_quiet_on": "{arg1} を控えめに表示します。支払いのメールは通常表示のままです。",
+  "mail_quiet_off": "{arg1} を通常表示します",
+  "settings_unified": "すべての受信トレイに表示",
+  "settings_unified_help": "オフにしたアカウントは自分の受信トレイに残り、すべての受信トレイと未読数から外れます",
+  "settings_quiet_rows": "控えめな行",
+  "settings_quiet_rows_help": "ニュースレターや自動通知を薄い 1 行で表示します。支払いのメールは常に通常表示です",
+  "cleanup_protect_payment": "支払い・請求書・領収書：アーカイブのみ、削除しません",
+  "mcp_cleanup_protected_payment": "保護：支払い、アーカイブのみ"
 }

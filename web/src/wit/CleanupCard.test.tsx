@@ -171,3 +171,13 @@ test("a failed confirm shows the list as it is now", async () => {
     await screen.findByText("这张清理清单已过期（24 小时内有效），让 AI 重新列一张吧。"),
   ).toBeInTheDocument();
 });
+
+test("payment mail is never confirmed for deletion, not even by select all", async () => {
+  const l = list();
+  l.groups[2].protected = "payment";
+  const api = setup(l);
+  const all = (await screen.findAllByRole("checkbox"))[0];
+  await userEvent.click(all);
+  await userEvent.click(screen.getByRole("button", { name: /删除/ }));
+  expect(api.confirm).toHaveBeenCalledWith(12, [1, 2, 3]);
+});

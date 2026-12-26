@@ -11,6 +11,7 @@ import (
 	"github.com/godwit-email/godwit/core"
 	"github.com/godwit-email/godwit/core/coretest"
 	"github.com/godwit-email/godwit/core/events"
+	"github.com/godwit-email/godwit/internal/i18n"
 	"github.com/godwit-email/godwit/internal/live"
 )
 
@@ -266,5 +267,23 @@ func TestQuotaAlert(t *testing.T) {
 	h.tt.Frame()
 	if h.tt.HasText("邮箱快满了") {
 		t.Fatal("the alert shows with room left")
+	}
+}
+
+// Payment mail stands in the list but cannot be checked, by its own box or
+// by the one that checks everything.
+func TestCleanupPaymentLocked(t *testing.T) {
+	h, acc := withCleanupMail(t)
+	h.env.Deliver(t, acc.ID, "INBOX", coretest.Msg("Shop <shop@shop.example>", acc.Email, "Your receipt", "thanks", coretest.Date(time.Now().AddDate(0, 0, -60))))
+	h.syncNow(acc)
+	l := propose(t, h, acc)
+	h.app.NotificationClicked(core.OpenTarget(core.OpenCleanupPrefix, l.ID))
+	h.see("受保护的邮件")
+	h.click("受保护的邮件") // checks the group: the recent mail joins the five, the receipt does not
+	h.see("删除 6 封邮件")
+	h.post(func() { h.app.cleanup.protOpen = true })
+	h.see(i18n.T("cleanup.protect.payment"))
+	if h.enabled(i18n.T("cleanup.protect.payment")) {
+		t.Fatal("payment mail can be checked for deletion")
 	}
 }

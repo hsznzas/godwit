@@ -3001,5 +3001,17 @@
   "error_account_sync_code": "This recovery code does not open the synced accounts in this mailbox.",
   "error_account_sync_exists": "This mailbox already has synced accounts.",
   "error_account_sync_none": "This mailbox has no synced accounts. Turn sync on first on the device that has your accounts.",
-  "error_account_sync_unsupported": "Only an account that receives over IMAP can keep your synced accounts."
+  "error_account_sync_unsupported": "Only an account that receives over IMAP can keep your synced accounts.",
+  "mail_ago_minutes": "{arg1} 分钟前",
+  "mail_ago_hours": "{arg1} 小时前",
+  "mail_action_quiet": "淡化此发件人",
+  "mail_action_unquiet": "完整显示此发件人",
+  "mail_quiet_on": "{arg1} 的邮件以后会淡化显示，付款邮件仍完整显示",
+  "mail_quiet_off": "{arg1} 的邮件以后会完整显示",
+  "settings_unified": "在全部收件箱中显示",
+  "settings_unified_help": "关闭的账户保留自己的收件箱，但不出现在全部收件箱和未读角标中",
+  "settings_quiet_rows": "淡化行",
+  "settings_quiet_rows_help": "订阅和自动通知在收件箱中只占一行淡色文字，付款邮件始终完整显示",
+  "cleanup_protect_payment": "付款、账单和收据：只归档，不删除",
+  "mcp_cleanup_protected_payment": "受保护：付款，只能归档"
 }

@@ -154,6 +154,7 @@ var table = []Error{
 	{Code: "cleanup_not_found", Err: core.ErrCleanupNotFound},
 	{Code: "cleanup_expired", Err: core.ErrCleanupExpired},
 	{Code: "cleanup_needs_user", Err: core.ErrCleanupNeedsUser},
+	{Code: "payment_kept", Err: core.ErrPaymentKept},
 	{Code: "gpg_not_found", Err: core.ErrGPGNotFound},
 	{Code: "openpgp_no_key", Err: core.ErrOpenPGPNoKey},
 	{Code: "openpgp_downgrade", Err: core.ErrOpenPGPDowngrade},

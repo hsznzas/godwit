@@ -3001,5 +3001,17 @@
   "error_account_sync_code": "This recovery code does not open the synced accounts in this mailbox.",
   "error_account_sync_exists": "This mailbox already has synced accounts.",
   "error_account_sync_none": "This mailbox has no synced accounts. Turn sync on first on the device that has your accounts.",
-  "error_account_sync_unsupported": "Only an account that receives over IMAP can keep your synced accounts."
+  "error_account_sync_unsupported": "Only an account that receives over IMAP can keep your synced accounts.",
+  "mail_ago_minutes": "{arg1} dk önce",
+  "mail_ago_hours": "{arg1} sa önce",
+  "mail_action_quiet": "Bu göndereni sade göster",
+  "mail_action_unquiet": "Bu göndereni tam göster",
+  "mail_quiet_on": "{arg1} artık sade görünecek. Ödemeler büyük kalır.",
+  "mail_quiet_off": "{arg1} artık tam görünecek",
+  "settings_unified": "Tüm Gelen Kutuları’nda göster",
+  "settings_unified_help": "Kapatılan hesaplar kendi gelen kutusunu korur; Tüm Gelen Kutuları’ndan ve okunmamış sayısından çıkar",
+  "settings_quiet_rows": "Sade satırlar",
+  "settings_quiet_rows_help": "Bültenler ve otomatik bildirimler tek soluk satır kaplar. Ödemeler her zaman büyük kalır",
+  "cleanup_protect_payment": "Ödemeler, faturalar ve makbuzlar: yalnızca arşivlenir, silinmez",
+  "mcp_cleanup_protected_payment": "Korunuyor: ödeme, yalnızca arşivlenir"
 }

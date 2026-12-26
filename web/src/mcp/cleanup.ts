@@ -21,6 +21,7 @@ const protectedKeys = new Set([
   "draft",
   "contact",
   "recent",
+  "payment",
 ]);
 
 const value = (fields: Field[], id: string, field: string) =>
@@ -85,7 +86,8 @@ export function render(root: HTMLElement, r: Result, t: T, open?: Open) {
   for (const g of groups(lines)) {
     const box = document.createElement("input");
     box.type = "checkbox";
-    box.checked = g.checked;
+    box.disabled = g.why === "payment"; // only ever archived
+    box.checked = g.checked && !box.disabled;
     boxes.push([box, g.ids]);
     const name =
       g.kind === "protected"

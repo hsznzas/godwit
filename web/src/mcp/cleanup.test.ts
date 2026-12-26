@@ -79,3 +79,11 @@ test("an error or an empty proposal shows its text", () => {
   expect(root.textContent).toBe("no mail matched: nothing to propose");
   expect(root.querySelector("button")).toBeNull();
 });
+
+test("payment mail cannot be checked", () => {
+  const root = document.createElement("div");
+  render(root, result(shown.replace("protected · starred", "protected · payment")), t);
+  const boxes = [...root.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+  expect(boxes.map((b) => b.disabled)).toEqual([false, false, true]);
+  expect(root.textContent).toContain("受保护：付款，只能归档");
+});

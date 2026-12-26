@@ -393,6 +393,15 @@ func (s *Service) listCond(ctx context.Context, v View) (listQuery, error) {
 	if extra != "" {
 		cond, args = cond+" AND "+extra, append(args, eargs...)
 	}
+	if v.Unified == "inbox" {
+		hidden, err := s.unifiedHidden(ctx)
+		if err != nil {
+			return listQuery{}, err
+		}
+		if len(hidden) > 0 {
+			cond, args = cond+" AND m.account_id NOT IN ("+placeholders(len(hidden))+")", append(args, hidden...)
+		}
+	}
 	return listQuery{cond: cond, args: args}, nil
 }
 

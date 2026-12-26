@@ -279,7 +279,7 @@ type App struct {
 	note        latest                                                    // where a notification click leads; only the newest navigates
 	noteFirst   string                                                    // a click, or OpenCompose, that came before the first load
 	noteSeen    map[string]time.Time                                      // when each click was taken: one given to both processes counts once
-	inboxUnread int                                                       // the inboxes' unread total
+	inboxUnread map[int64]int                                             // each account's inbox unread
 	appUnread   int                                                       // what the app icon shows; -1 before the first update
 
 	history, ahead []Route // navigation: routes behind and, after back, ahead
@@ -512,7 +512,7 @@ func (a *App) load() {
 	booksRead := false
 	var trusted, blocked []string
 	listsRead := false
-	inbox := 0
+	inbox := map[int64]int{}
 	fetch, ver, blockedVer, accountsVer := a.fetch, a.settingsVer, a.blockedVer, a.accountsVer
 	settled := ver == a.settingsSavedVer // no local change waits for its save
 	var scope core.MCPScope
@@ -545,7 +545,7 @@ func (a *App) load() {
 			blocked, err = a.svc.BlockedSenders(ctx)
 		}
 		listsRead = err == nil
-		unread, folders = map[int64]int{}, map[int64][]core.Folder{}
+		unread, folders, inbox = map[int64]int{}, map[int64][]core.Folder{}, map[int64]int{}
 		for _, acc := range accs {
 			fs, err := a.svc.ListFolders(ctx, acc.ID)
 			if err != nil {
@@ -559,7 +559,7 @@ func (a *App) load() {
 				}
 				unread[acc.ID] += f.Unread + f.MailboxUnread // an only identity's mail counts too (ADR 0052)
 				if f.Role == "inbox" {
-					inbox += f.Unread + f.MailboxUnread
+					inbox[acc.ID] += f.Unread + f.MailboxUnread
 				}
 			}
 		}
@@ -658,7 +658,7 @@ func (a *App) load() {
 		a.mail.reader.avatarsChanged(avatars) // with the settings above: loadAvatar holds them while a local policy change is unsaved
 		a.refreshTasks()                      // skills or services may have changed too
 		a.inboxUnread = inbox
-		a.showUnread(inbox)
+		a.showUnread(a.inboxTotal(inbox))
 		if first {
 			a.setLanguage(st.UILanguage)
 			a.loadMCPSends() // asked while no interface was open: no event of them reached this one

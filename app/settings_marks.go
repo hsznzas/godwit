@@ -49,6 +49,7 @@ var sectionMarks = map[string]settingsMark{
 	"settings.appearance":    {"label-palette", "pink"},
 	"settings.language":      {"languages", "indigo"},
 	"settings.startup":       {"play", "green"},
+	"mail.unified.inbox":     {"inbox", "sky"},
 	"settings.notifications": {"label-notification-3", "amber"},
 	"settings.mail":          {"mail", "sky"},
 	"settings.proxy":         {"globe", "cyan"},

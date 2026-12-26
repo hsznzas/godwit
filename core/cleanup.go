@@ -65,6 +65,9 @@ const (
 	ProtectDraft    = "draft"
 	ProtectContact  = "contact" // from someone the user wrote to
 	ProtectRecent   = "recent"  // received in the last 30 days
+	// ProtectPayment is mail about a payment (IsPaymentMail, or the Bills
+	// label): only archived, so it stays even when checked on a cleanup list.
+	ProtectPayment = "payment"
 	// skipped, not protected: mail only this computer keeps (a local
 	// archive's) cannot be held yet.
 )
@@ -286,10 +289,17 @@ func (s *Service) programDelete(ctx context.Context, ids []int64, what string) e
 // candidate is a message a delete or cleanup list picked.
 type candidate struct {
 	id, account, thread, size, date int64
-	from, subject, flags            string
+	from, subject, snippet, flags   string
+	bill                            bool // has the Bills label
 	drafts                          bool // shows in a drafts folder
 	protected                       string
 }
+
+// billLabelled is whether message alias m has the Bills label.
+const billLabelled = `EXISTS (SELECT 1 FROM message_labels ml JOIN labels lb ON lb.id = ml.label_id
+	WHERE ml.message_id = m.id AND ml.active = 1 AND lb.slug = 'bill')`
+
+func (c candidate) payment() bool { return c.bill || IsPaymentMail(c.from, c.subject, c.snippet) }
 
 // pickMail is the mail of ids and filter that the caller may see: not
 // deleted, not waiting to be.
@@ -337,7 +347,7 @@ func (s *Service) pickMail(ctx context.Context, ids []int64, f *MailFilter) ([]c
 		}
 	}
 	rows, err := s.db.Query(ctx, `SELECT m.id, m.account_id, m.thread_id, m.size, m.date, m.from_addr, m.subject, m.flags,
-		`+shownIn("(SELECT id FROM folders WHERE role = 'drafts')")+` FROM messages m WHERE `+strings.Join(conds, " AND ")+
+		`+shownIn("(SELECT id FROM folders WHERE role = 'drafts')")+`, m.snippet, `+billLabelled+` FROM messages m WHERE `+strings.Join(conds, " AND ")+
 		" AND "+notPurgedCond+" AND "+s.accessScope(ctx).messages("m")+" AND EXISTS (SELECT 1 FROM message_locations sl WHERE sl.message_id = m.id AND sl.shown)", args...)
 	if err != nil {
 		return nil, err
@@ -345,7 +355,8 @@ func (s *Service) pickMail(ctx context.Context, ids []int64, f *MailFilter) ([]c
 	out := make([]candidate, len(rows.Values))
 	for i, r := range rows.Values {
 		out[i] = candidate{id: store.Int(r[0]), account: store.Int(r[1]), thread: store.Int(r[2]), size: store.Int(r[3]), date: store.Int(r[4]),
-			from: store.Str(r[5]), subject: store.Str(r[6]), flags: store.Str(r[7]), drafts: store.Int(r[8]) != 0}
+			from: store.Str(r[5]), subject: store.Str(r[6]), flags: store.Str(r[7]), drafts: store.Int(r[8]) != 0,
+			snippet: store.Str(r[9]), bill: store.Int(r[10]) != 0}
 	}
 	return out, nil
 }
@@ -407,6 +418,8 @@ func (s *Service) protect(ctx context.Context, cs []candidate) error {
 	for i := range cs {
 		c := &cs[i]
 		switch {
+		case c.payment(): // first: the only reason the user cannot check away
+			c.protected = ProtectPayment
 		case hasFlag(c.flags, `\Flagged`):
 			c.protected = ProtectStarred
 		case hasFlag(c.flags, `\Answered`):
@@ -828,7 +841,7 @@ func (s *Service) OpenCleanup(ctx context.Context, id int64, ids []int64) error 
 
 // ConfirmCleanup deletes the mail ids of cleanup list id for good: the
 // user checked them in Godwit (uiOnly). Protected mail checked is deleted
-// too; mail deleted or held since is skipped. Like a permanent delete the
+// too, but for payment mail, which the receipt counts as skipped; mail deleted or held since is skipped. Like a permanent delete the
 // user makes, UndoCleanup takes it back for UndoPurgeWindow.
 func (s *Service) ConfirmCleanup(ctx context.Context, id int64, ids []int64) (DeleteReceipt, error) {
 	s.deleteMu.Lock() // the list is confirmed once, and its mail held once
@@ -857,7 +870,13 @@ func (s *Service) ConfirmCleanup(ctx context.Context, id int64, ids []int64) (De
 	if err != nil {
 		return DeleteReceipt{}, err
 	}
+	picked := len(cs)
+	cs = slices.DeleteFunc(cs, candidate.payment)
+	payments := picked - len(cs)
 	r, err := s.hold(ctx, heldBatch{source: l.Source, reason: l.Reason, confirmed: true, due: s.clk().Now().Add(UndoPurgeWindow)}, cs)
+	if payments > 0 {
+		r.Skipped[ProtectPayment] += payments
+	}
 	if r.BatchID != 0 {
 		_, uerr := s.db.Execute(ctx, "UPDATE cleanup_lists SET batch_id = ? WHERE id = ?", r.BatchID, id)
 		err = errors.Join(err, uerr)

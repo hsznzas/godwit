@@ -3001,5 +3001,17 @@
   "error_account_sync_code": "This recovery code does not open the synced accounts in this mailbox.",
   "error_account_sync_exists": "This mailbox already has synced accounts.",
   "error_account_sync_none": "This mailbox has no synced accounts. Turn sync on first on the device that has your accounts.",
-  "error_account_sync_unsupported": "Only an account that receives over IMAP can keep your synced accounts."
+  "error_account_sync_unsupported": "Only an account that receives over IMAP can keep your synced accounts.",
+  "mail_ago_minutes": "{arg1} min geleden",
+  "mail_ago_hours": "{arg1} u geleden",
+  "mail_action_quiet": "Deze afzender rustig tonen",
+  "mail_action_unquiet": "Deze afzender volledig tonen",
+  "mail_quiet_on": "{arg1} is voortaan rustig. Betalingen blijven groot.",
+  "mail_quiet_off": "{arg1} wordt voortaan volledig getoond",
+  "settings_unified": "Tonen in Alle postvakken",
+  "settings_unified_help": "Uitgeschakelde accounts houden hun eigen postvak en verdwijnen uit Alle postvakken en de ongelezen-teller",
+  "settings_quiet_rows": "Rustige rijen",
+  "settings_quiet_rows_help": "Nieuwsbrieven en automatische meldingen krijgen één vage regel. Betalingen blijven altijd groot",
+  "cleanup_protect_payment": "Betalingen, rekeningen en bonnen: alleen gearchiveerd, nooit verwijderd",
+  "mcp_cleanup_protected_payment": "Beschermd: betaling, alleen archiveren"
 }

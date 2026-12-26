@@ -5069,5 +5069,37 @@
   "error_account_sync_code": "This recovery code does not open the synced accounts in this mailbox.",
   "error_account_sync_exists": "This mailbox already has synced accounts.",
   "error_account_sync_none": "This mailbox has no synced accounts. Turn sync on first on the device that has your accounts.",
-  "error_account_sync_unsupported": "Only an account that receives over IMAP can keep your synced accounts."
+  "error_account_sync_unsupported": "Only an account that receives over IMAP can keep your synced accounts.",
+  "mail_ago_minutes": "{arg1} min ago",
+  "@mail_ago_minutes": {
+    "placeholders": {
+      "arg1": {}
+    }
+  },
+  "mail_ago_hours": "{arg1} hr ago",
+  "@mail_ago_hours": {
+    "placeholders": {
+      "arg1": {}
+    }
+  },
+  "mail_action_quiet": "Quiet this sender",
+  "mail_action_unquiet": "Show this sender in full",
+  "mail_quiet_on": "{arg1} is quiet from now on. Payments stay full size.",
+  "@mail_quiet_on": {
+    "placeholders": {
+      "arg1": {}
+    }
+  },
+  "mail_quiet_off": "{arg1} shows in full from now on",
+  "@mail_quiet_off": {
+    "placeholders": {
+      "arg1": {}
+    }
+  },
+  "settings_unified": "Show in All Inboxes",
+  "settings_unified_help": "Accounts switched off keep their own inbox and leave All Inboxes and the unread badge",
+  "settings_quiet_rows": "Quiet rows",
+  "settings_quiet_rows_help": "Newsletters and automatic notices take one faded line in the inbox. Payments always stay full size",
+  "cleanup_protect_payment": "Payments, bills and receipts: only archived, never deleted",
+  "mcp_cleanup_protected_payment": "Protected: payment, only archived"
 }

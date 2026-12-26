@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"reflect"
 	"slices"
@@ -57,6 +58,9 @@ func (a *App) changeSettings(st core.Settings) {
 		a.refreshTasks() // saved or not, ask again: it may name other models
 		settledPolicy := false
 		if err == nil {
+			if !maps.Equal(a.settingsOK.UnifiedInboxHidden, saved.UnifiedInboxHidden) {
+				a.mail.reload() // the backend lists All Inboxes by the settings saved
+			}
 			a.settingsOK, a.settingsSavedVer = saved, ver
 			if pVer > a.avatarPolicySavedVer {
 				a.avatarPolicySavedVer = pVer
@@ -120,8 +124,8 @@ func (a *App) settingsEffects(old, st core.Settings, initial bool) {
 		// icon): the window comes back, and with it the Dock tile.
 		a.plat.ShowWindow()
 	}
-	if st.UnreadOnAppIcon != old.UnreadOnAppIcon {
-		a.showUnread(a.inboxUnread)
+	if st.UnreadOnAppIcon != old.UnreadOnAppIcon || !maps.Equal(st.UnifiedInboxHidden, old.UnifiedInboxHidden) {
+		a.showUnread(a.inboxTotal(a.inboxUnread))
 	}
 }
 
@@ -365,7 +369,9 @@ func (p *settingsPage) generalView() {
 	settingsSection(i18n.T("settings.notifications"), "",
 		sw(&st.NotifyNewMail, i18n.T("settings.notify_new_mail"), ""),
 		sw(&st.NotifyPreview, i18n.T("settings.notify_preview"), i18n.T("settings.notify_preview.help")))
+	p.unifiedSection()
 	settingsSection(i18n.T("settings.mail"), "",
+		func() { p.quietSwitch() },
 		sw(&st.ThreadView, i18n.T("settings.thread_view"), i18n.T("settings.thread_view.help")),
 		sw(&st.ThreadCollapse, i18n.T("settings.thread_collapse"), i18n.T("settings.thread_collapse.help")),
 		sw(&st.CollapseQuotes, i18n.T("settings.collapse_quotes"), i18n.T("settings.collapse_quotes.help")),

@@ -61,7 +61,10 @@ type Settings struct {
 	NotifyNewMail, NotifyPreview bool
 	// NotifyNewMailDisabledAccounts contains accounts muted independently of the master switch.
 	NotifyNewMailDisabledAccounts map[int64]bool `json:",omitempty"`
-	QuickReplies, ThreadView      bool
+	// UnifiedInboxHidden holds the accounts the user took out of All Inboxes,
+	// its counts and the unread badge; their own inboxes stay as they are.
+	UnifiedInboxHidden       map[int64]bool `json:",omitempty"`
+	QuickReplies, ThreadView bool
 	// SummaryMode is 邮件总结: SummaryOff (the default; "" too), SummaryOpen
 	// (as mail opens) or SummaryArrive (收到就总结: new unreplied mail too, in
 	// the background, while SummaryOnArrival lets it be chosen).
@@ -185,6 +188,12 @@ type Settings struct {
 	// ListRowOrder is what leads a mail list row: ListRowSender (the default; "" too)
 	// puts who it is with first, ListRowSubject the subject.
 	ListRowOrder string
+	// QuietRowsOff shows every inbox row at full size. Off (the default),
+	// newsletters and automatic notices take one faded line, payments never.
+	QuietRowsOff bool `json:",omitempty"`
+	// QuietSenders is the user's own word on a sender, by address key: true
+	// makes its inbox rows quiet, false keeps them at full size.
+	QuietSenders map[string]bool `json:",omitempty"`
 	// ReaderWidth is how wide the reading column may grow: ReaderWidthNormal (the
 	// default; "" too), ReaderWidthWide or ReaderWidthFull.
 	ReaderWidth string

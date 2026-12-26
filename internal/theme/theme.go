@@ -141,6 +141,10 @@ const (
 	// before it folds the sidebar away.
 	SidebarCollapsePull   = 80
 	ListWidth             = 340 // the mail list column, until the user drags it
+	NameMinWidth          = 84  // a list row's sender column, by the list's width
+	NameMaxWidth          = 136
+	QuietAvatar           = 18  // a quiet row's avatar
+	RowAction             = 20  // a button of a list row, shown on hover
 	ListMinWidth          = 280 // the narrowest and widest a drag makes it
 	ListMaxWidth          = 560
 	TopBarHeight          = 44  // the top bar's least height

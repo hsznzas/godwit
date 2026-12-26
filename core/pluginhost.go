@@ -163,7 +163,12 @@ func (h *pluginHost) MailSetFlags(ctx context.Context, ids []int64, add, remove 
 }
 
 func (h *pluginHost) MailMove(ctx context.Context, ids []int64, folderID int64) error {
-	return h.do(ctx, func(ctx context.Context) error { return h.s.Move(ctx, ids, folderID) })
+	return h.do(ctx, func(ctx context.Context) error {
+		if err := h.s.keepPaymentsFrom(ctx, ids, folderID); err != nil {
+			return err
+		}
+		return h.s.Move(ctx, ids, folderID)
+	})
 }
 
 // MailCreateDraft saves a new draft as NewDraft(new) would make it: the

@@ -3001,5 +3001,17 @@
   "error_account_sync_code": "This recovery code does not open the synced accounts in this mailbox.",
   "error_account_sync_exists": "This mailbox already has synced accounts.",
   "error_account_sync_none": "This mailbox has no synced accounts. Turn sync on first on the device that has your accounts.",
-  "error_account_sync_unsupported": "Only an account that receives over IMAP can keep your synced accounts."
+  "error_account_sync_unsupported": "Only an account that receives over IMAP can keep your synced accounts.",
+  "mail_ago_minutes": "hace {arg1} min",
+  "mail_ago_hours": "hace {arg1} h",
+  "mail_action_quiet": "Atenuar este remitente",
+  "mail_action_unquiet": "Mostrar este remitente completo",
+  "mail_quiet_on": "{arg1} aparecerá atenuado. Los pagos siguen a tamaño completo.",
+  "mail_quiet_off": "{arg1} aparecerá a tamaño completo",
+  "settings_unified": "Mostrar en Todas las bandejas",
+  "settings_unified_help": "Las cuentas desactivadas conservan su bandeja y salen de Todas las bandejas y del contador de no leídos",
+  "settings_quiet_rows": "Filas discretas",
+  "settings_quiet_rows_help": "Los boletines y avisos automáticos ocupan una línea atenuada en la bandeja. Los pagos siempre van a tamaño completo",
+  "cleanup_protect_payment": "Pagos, facturas y recibos: solo se archivan, nunca se eliminan",
+  "mcp_cleanup_protected_payment": "Protegido: pago, solo se archiva"
 }

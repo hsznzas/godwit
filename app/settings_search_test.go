@@ -155,7 +155,7 @@ func TestSettingsSearchEmail(t *testing.T) {
 		e.AddAccount(t, "bob@example.org")
 	})
 	h.until("initial load", func() bool { return h.app.loaded && len(h.app.accounts) == 2 })
-	h.openSettings("general")
+	h.openSettings("models") // General lists the accounts of All Inboxes itself
 	bob := h.app.accounts[slices.IndexFunc(h.app.accounts, func(a core.Account) bool { return a.Email == "bob@example.org" })]
 	h.click("搜索设置")
 	h.tt.Type("bob@")

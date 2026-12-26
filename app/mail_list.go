@@ -1349,7 +1349,10 @@ func findFolder(folders map[int64][]core.Folder, id int64) (core.Folder, bool) {
 // every account's inbox folder, including MailboxUnread (ADR 0052). ok is
 // false when no inbox folder has loaded yet.
 func (p *mailPage) inboxCounts() (total, unread int, ok bool) {
-	for _, fs := range p.folders {
+	for acc, fs := range p.folders {
+		if p.a.settings.UnifiedInboxHidden[acc] {
+			continue
+		}
 		for _, f := range fs {
 			if f.Role == "inbox" {
 				total += f.Total
@@ -1361,7 +1364,7 @@ func (p *mailPage) inboxCounts() (total, unread int, ok bool) {
 	return total, unread, ok
 }
 
-// inboxUnread is the unified inbox's unread: every inbox's, and the
+// inboxUnread is the unified inbox's unread: every inbox's it gathers, and the
 // mailboxes of identities whose mail left their account's inbox (Mailbox
 // only), which the unified inbox keeps (ADR 0052).
 func (p *mailPage) inboxUnread() int {
@@ -2042,7 +2045,7 @@ func (p *mailPage) mailList(ls *listSel) {
 				d := data.Get()
 				if i, ok := d.at[r.key]; ok {
 					it := d.lines[i].it
-					return fmt.Sprint(it, p.hlQuery, p.a.settings.ListRowOrder, p.itemAvatar(it) != nil) // its avatar too, as it loads
+					return fmt.Sprint(it, p.hlQuery, p.rowKey(it), p.itemAvatar(it) != nil) // its avatar too, as it loads
 				}
 				return ""
 			}, func(string) {
@@ -2339,6 +2342,13 @@ func (p *mailPage) rowMenu(m *ui.Menu, ls *listSel, it mailItem, rows []mailItem
 		if on[0].Deadline != nil {
 			item(m.Item(i18n.T("mail.menu.remove_deadline")).Icon(menuIcon("calendar-close")), func() { p.a.setReplyDate(on[0].threadID(), core.Deadline{}) })
 		}
+	}
+	if len(on) == 1 && p.canQuiet(on[0]) {
+		quiet, icon, label := p.quiet(on[0]), "eye-off", i18n.T("mail.action.quiet")
+		if quiet {
+			icon, label = "eye", i18n.T("mail.action.unquiet")
+		}
+		item(m.Item(label).Icon(menuIcon(icon)), func() { p.setQuiet(on[0], !quiet) })
 	}
 	m.Separator()
 	role := p.currentFolderRole()
@@ -2842,79 +2852,6 @@ func withAvatarUnread(who string, img ui.ImageSource, unread int, lines func()) 
 			}
 		})
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(th.Space(0.5))).Children(lines)
-	})
-}
-
-// row is one thread or message: who, when, the subject and the start of the
-// text beside the sender's avatar; unread ones in the foreground, bold, with a
-// corner dot on the avatar that says how many are unread to assistive technology.
-// toggleStar is its star's action, nil for a row that only shows (star).
-func (p *mailPage) row(it mailItem, toggleStar func()) ui.Element {
-	c := ui.Current()
-	t := theme.Of()
-	th, small := ui.Untrack(c.Theme), t.Text.Xs
-	ink := t.Subdued
-	if it.Unread > 0 {
-		ink = t.Foreground
-	}
-	col := ui.Column().Group().Style(style.Padding(th.Space(2.5), th.Space(2)))
-	return col.Children(func() {
-		withAvatarUnread(it.Who, p.itemAvatar(it), it.Unread, func() {
-			subject := it.Subject
-			if subject == "" {
-				subject = i18n.T("mail.no_subject")
-			}
-			subjectFirst := p.a.settings.ListRowOrder == core.ListRowSubject
-			// who is who the mail is with, its count and security mark: the line's lead, or its second line.
-			who := func(weight style.Weight) {
-				ui.Text(it.Who).Style(style.FontWeight(it.rowWeight(weight)), style.TextColor(ink), style.SingleLine(true), style.Shrink(1))
-				if it.Thread && it.Count > 1 { // how many messages the conversation holds, a plain count as the sidebar's
-					kit.Text(strconv.Itoa(it.Count), small).Style(style.TextColor(t.Muted)).Style(style.NoShrink(true)).Label(i18n.Tf("reader.thread_count", it.Count))
-				}
-				securityIcon(p.a.settings, it.Security)
-			}
-			ui.Row().Style(style.Gap(th.Space(1.5)), style.Align(style.Center)).Children(func() {
-				if subjectFirst {
-					ui.Text(subject).Style(style.FontWeight(it.rowWeight(500)), style.TextColor(ink), style.SingleLine(true), style.Shrink(1))
-				} else {
-					who(500)
-				}
-				ui.Spacer()
-				p.star(it, toggleStar)
-				if it.Attach {
-					ui.Icon(icons.Get("paperclip")).Style(style.Width(theme.IconXs), style.Height(theme.IconXs)).Style(style.NoShrink(true), style.TextColor(t.Muted)).Label(i18n.T("mail.attachment"))
-				}
-				kit.Text(listTime(p.a.clock.Now(), it.Date), small).Style(style.TextColor(t.Muted)).Style(style.SingleLine(true)).Style(style.NoShrink(true)) // the sender gives way first
-			})
-			if subjectFirst {
-				ui.Row().Style(style.Gap(th.Space(1.5)), style.Align(style.Center)).Children(func() { who(400) })
-			} else {
-				ui.Text(subject).Style(style.FontWeight(it.rowWeight(400)), style.TextColor(ink), style.SingleLine(true))
-			}
-			icon, line, due, overdue := rowStatus(p.a.clock.Now(), it)
-			if line != "" || due != "" {
-				ui.Row().Style(style.Gap(th.Space(1)), style.Align(style.Center), style.TextColor(t.Muted)).Children(func() {
-					if icon != "" {
-						ui.Icon(icons.Get(icon)).Style(style.Width(theme.IconXs), style.Height(theme.IconXs)).Style(style.NoShrink(true))
-					}
-					if line != "" {
-						kit.Text(line, t.Text.Xs).Style(style.SingleLine(true)).Style(style.Shrink(1))
-					}
-					if due != "" {
-						if line != "" {
-							kit.Text("·", t.Text.Xs).Style(style.NoShrink(true))
-						}
-						date := kit.Text(due, t.Text.Xs).Style(style.SingleLine(true)).Style(style.NoShrink(true))
-						if overdue {
-							date.Style(style.TextColor(t.DangerText))
-						}
-					}
-				})
-			} else if it.Snippet != "" {
-				kit.Text(it.Snippet, t.Text.Xs).Style(style.TextColor(t.Muted)).Style(style.SingleLine(true))
-			}
-			p.a.rowChips(it.Labels)
-		})
 	})
 }
 

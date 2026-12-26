@@ -1073,11 +1073,13 @@ func (t *backendTray) knownAccounts() map[int64]bool {
 	return out
 }
 
-// inboxUnread is the inbox unread count of every account.
+// inboxUnread is the inbox unread count of the accounts All Inboxes gathers.
 func (t *backendTray) inboxUnread() int {
 	n := 0
-	for _, u := range t.inbox {
-		n += u
+	for acc, u := range t.inbox {
+		if !t.settings.UnifiedInboxHidden[acc] {
+			n += u
+		}
 	}
 	return n
 }

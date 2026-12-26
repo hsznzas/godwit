@@ -1223,6 +1223,11 @@ func (s *Service) DeleteForever(ctx context.Context, ids []int64) error {
 	if err != nil {
 		return err
 	}
+	if local && byProgram(ctx) {
+		if err := s.keepPayments(ctx, targetIDs(purged)); err != nil {
+			return err
+		}
+	}
 	if local { // no server keeps a copy: deleted now, with no undo (ADR 0036)
 		return s.deleteLocal(ctx, acc, purged)
 	}
@@ -1306,6 +1311,9 @@ func (s *Service) EmptyFolder(ctx context.Context, folderID int64) ([]int64, err
 		stmts[i] = mailsync.QueuePurgeNow(acc, ids[i], folderID, role, due)
 	}
 	if local, err := s.localArchive(ctx, acc); err != nil || local {
+		if err == nil && byProgram(ctx) {
+			err = s.keepPayments(ctx, ids)
+		}
 		if err == nil {
 			err = s.deleteLocal(ctx, acc, ts)
 		}
@@ -1567,6 +1575,11 @@ func (s *Service) move(ctx context.Context, accountID int64, ts []target, from, 
 	}
 	if err := s.checkMoveSupported(ctx, accountID, ts, from, folderID, binned); err != nil {
 		return err
+	}
+	if binned && byProgram(ctx) {
+		if err := s.keepPayments(ctx, targetIDs(ts)); err != nil {
+			return err
+		}
 	}
 	moved, stmts := moveWrites(accountID, ts, from, folderID, binned, s.clk().Now())
 	return s.apply(ctx, accountID, moved, stmts)

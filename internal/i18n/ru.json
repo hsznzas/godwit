@@ -3001,5 +3001,17 @@
   "error_account_sync_code": "This recovery code does not open the synced accounts in this mailbox.",
   "error_account_sync_exists": "This mailbox already has synced accounts.",
   "error_account_sync_none": "This mailbox has no synced accounts. Turn sync on first on the device that has your accounts.",
-  "error_account_sync_unsupported": "Only an account that receives over IMAP can keep your synced accounts."
+  "error_account_sync_unsupported": "Only an account that receives over IMAP can keep your synced accounts.",
+  "mail_ago_minutes": "{arg1} мин назад",
+  "mail_ago_hours": "{arg1} ч назад",
+  "mail_action_quiet": "Показывать отправителя неброско",
+  "mail_action_unquiet": "Показывать отправителя полностью",
+  "mail_quiet_on": "{arg1}: теперь неброско. Письма об оплате остаются крупными.",
+  "mail_quiet_off": "{arg1}: теперь полностью",
+  "settings_unified": "Показывать во «Всех входящих»",
+  "settings_unified_help": "Отключённые аккаунты сохраняют свои входящие, но не попадают во «Все входящие» и счётчик непрочитанных",
+  "settings_quiet_rows": "Неброские строки",
+  "settings_quiet_rows_help": "Рассылки и автоматические уведомления занимают одну бледную строку. Письма об оплате всегда крупные",
+  "cleanup_protect_payment": "Платежи, счета и чеки: только в архив, без удаления",
+  "mcp_cleanup_protected_payment": "Защищено: платёж, только в архив"
 }

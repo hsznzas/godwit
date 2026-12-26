@@ -89,7 +89,7 @@ var witTriage = []struct {
 
 const triageUndo = " It is recorded in the cleanup record: undo_cleanup with the batch_ids it returns puts the mail back as it was."
 
-const trashProtected = " Trash and Junk may be emptied for good later, so protected mail (starred, answered, in conversations the user wrote in, from people the user wrote to) is left where it is, and it fails when the user does not let AI delete mail."
+const trashProtected = " Trash and Junk may be emptied for good later, so protected mail (payments, bills and receipts, starred, answered, in conversations the user wrote in, from people the user wrote to) is left where it is, and it fails when the user does not let AI delete mail."
 
 func (s *Service) registerCleanupTools() {
 	read := func(name, desc string, schema map[string]any, run func(context.Context, json.RawMessage) (any, error)) {
@@ -148,7 +148,7 @@ func (s *Service) registerCleanupTools() {
 	}
 	read("delete_mail", "Delete mail for good, by ids or a filter (as storage_usage reports it), with a reason. "+
 		"The mail leaves the user's lists now and is deleted for good when its hold ends (days, set by the user); until then the user, or you with undo_cleanup, can take it back. "+
-		"Starred, answered and recent mail, mail in conversations the user wrote in and mail from people the user wrote to is never deleted: the receipt counts what was skipped and why. "+
+		"Starred, answered and recent mail, mail about a payment (bills, invoices, receipts, failed payments), mail in conversations the user wrote in and mail from people the user wrote to is never deleted: the receipt counts what was skipped and why. Payment mail may only be archived (archive_mail). "+
 		"When the user is here, prefer propose_cleanup, which lets them check the list first. "+
 		"A large delete, or any when the user asked to confirm deletes, comes back as a cleanup list for them to confirm instead (cleanup_list). "+
 		"Tell the user the receipt as it is: how many, how big, from whom, and the date it is deleted for good.",
@@ -190,7 +190,7 @@ func (s *Service) registerCleanupTools() {
 			return witReceipt(r), nil
 		})
 	read("propose_cleanup", "Show the user a cleanup list to confirm: the mail by ids or a filter, suggested for deletion and checked, "+
-		"and maybe_ids, mail that may still be of use, unchecked. Protected mail (starred, answered, recent, from people the user wrote to) shows unchecked in a group of its own. "+
+		"and maybe_ids, mail that may still be of use, unchecked. Protected mail (payments, starred, answered, recent, from people the user wrote to) shows unchecked in a group of its own; payment mail there cannot be checked, only archived (archive_mail). "+
 		"The user checks and confirms it on the card: what they confirm is deleted for good at once. Nothing is deleted until then.",
 		object(map[string]any{
 			"ids":       map[string]any{"type": "array", "items": intProp},
