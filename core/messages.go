@@ -52,6 +52,8 @@ type MessageSummary struct {
 	// HasUnsubscribe is true when the message is not in junk or a local archive
 	// and its stored List-Unsubscribe header holds a valid https, http, or mailto URI.
 	HasUnsubscribe bool `json:",omitempty"`
+	// HasDraft is set by ListMessages: a draft waits in its conversation.
+	HasDraft bool `json:",omitempty"`
 }
 
 // MessagePage is one page of a flat message list.
@@ -389,6 +391,9 @@ func (s *Service) ListMessages(ctx context.Context, v View, cursor string, limit
 	}
 	sc := s.accessScope(ctx)
 	cond += " AND " + sc.messages("m") + " AND " + sc.folder(v.FolderID)
+	if v.Drafted {
+		cond, args = cond+" AND m.thread_id IN ("+draftThreads(sc)+")", append(slices.Clone(args), draftThreadsArgs(s.draftedSince())...)
+	}
 	if cursor != "" {
 		d, i, err := decodeCursor(cursor)
 		if err != nil {
@@ -417,6 +422,17 @@ func (s *Service) ListMessages(ctx context.Context, v View, cursor string, limit
 	}
 	if err := s.fillFromNames(ctx, page.Items); err != nil {
 		return MessagePage{}, err
+	}
+	ids := make([]any, len(page.Items))
+	for i, m := range page.Items {
+		ids[i] = m.ThreadID
+	}
+	drafted, err := s.threadsWithDrafts(ctx, sc, ids)
+	if err != nil {
+		return MessagePage{}, err
+	}
+	for i := range page.Items {
+		page.Items[i].HasDraft = drafted[page.Items[i].ThreadID]
 	}
 	return page, nil
 }

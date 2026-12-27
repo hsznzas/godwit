@@ -90,20 +90,22 @@ func (p *mailPage) row(it mailItem, toggleStar func()) ui.Element {
 	c := ui.Current()
 	t, th := theme.Of(), ui.Untrack(c.Theme)
 	ink := it.ink(t)
-	return p.hoverRow(th.Space(2.5), it.Unread, 1, func(hovered func() bool) {
+	return p.hoverRow(th.Space(2.5), it, 1, func(hovered func() bool) {
 		withAvatar(it.Who, p.itemAvatar(it), func() {
-			p.columns(it, ink, 500, hovered, p.rowEndWidth(it, toggleStar), func() {
-				if acc := p.rowAccount(it); acc != "" {
-					kit.Text(acc, t.Text.Xs).Style(style.TextColor(t.Muted)).Style(style.SingleLine(true))
+			var account func()
+			if acc := p.rowAccount(it); acc != "" {
+				account = func() {
+					kit.Text(acc, t.Text.Xs).Style(style.TextColor(t.Muted), style.SingleLine(true), style.Shrink(1))
 				}
-			}, func() {
+			}
+			tags := p.a.rowTags(it.Labels, account)
+			p.columns(it, ink, 500, hovered, p.rowEndWidth(it, toggleStar), &tags, func() {
 				ui.Row().Style(style.Gap(th.Space(1.5)), style.Align(style.Center)).Children(func() {
 					ui.Text(it.subject()).Style(style.FontWeight(it.rowWeight(400)), style.TextColor(ink), style.SingleLine(true), style.Shrink(1))
 					ui.Spacer()
 					p.rowEnd(it, toggleStar)
 				})
 				p.rowLine(it)
-				p.a.rowChips(it.Labels)
 			})
 		})
 	})
@@ -113,7 +115,7 @@ func (p *mailPage) row(it mailItem, toggleStar func()) ui.Element {
 func (p *mailPage) quietRow(it mailItem, toggleStar func()) ui.Element {
 	c := ui.Current()
 	t, th := theme.Of(), ui.Untrack(c.Theme)
-	return p.hoverRow(th.Space(1), it.Unread, quietOpacity, func(hovered func() bool) {
+	return p.hoverRow(th.Space(1), it, quietOpacity, func(hovered func() bool) {
 		ui.Row().Style(style.Gap(th.Space(2.5)), style.Align(style.Center), style.Opacity(quietOpacity), style.GroupHover(style.Opacity(1))).Children(func() {
 			ui.Row().Style(style.Width(th.Space(8)), style.NoShrink(true), style.Justify(style.Center)).Children(func() {
 				kit.AvatarImageSized(it.Who, p.itemAvatar(it), theme.QuietAvatar).Label("").Role(ui.RoleNone)
@@ -135,33 +137,39 @@ func (p *mailPage) quietRow(it mailItem, toggleStar func()) ui.Element {
 // rowBox is a mail row's box, padded y above and below. Its right edge is kept
 // for the unread dot, halfway down, so that every row's text ends at one line;
 // the dot says how many are unread to assistive technology, and is as strong as
-// the row until hovered.
-func rowBox(y float32, unread int, strength float32, body func()) ui.Element {
+// the row until hovered. A draft waiting in the conversation is a pen over it.
+func rowBox(y float32, it mailItem, strength float32, body func()) ui.Element {
 	c := ui.Current()
 	t, th := theme.Of(), ui.Untrack(c.Theme)
 	return ui.Column().Group().Style(style.PaddingY(y), style.PaddingLeft(th.Space(2)), style.PaddingRight(theme.RowDotGutter)).Children(func() {
 		body()
-		if unread == 0 {
+		if it.Unread == 0 && !it.Draft {
 			return
 		}
-		ui.Row().PassThrough(true).Style(style.Position(style.Absolute), style.Right(0), style.Top(0), style.Bottom(0), style.Width(theme.RowDotGutter),
-			style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-			kit.Dot(t.Unread, theme.RowDot).Style(style.Opacity(strength), style.GroupHover(style.Opacity(1))).
-				Label(i18n.Tf("mail.row.unread", unread))
+		ui.Column().PassThrough(true).Style(style.Position(style.Absolute), style.Right(0), style.Top(0), style.Bottom(0), style.Width(theme.RowDotGutter),
+			style.Align(style.Center), style.Justify(style.Center), style.Gap(th.Space(0.5))).Children(func() {
+			if it.Draft {
+				ui.Icon(icons.Get("square-pen")).Label(i18n.T("mail.row.draft")).
+					Style(style.Width(theme.IconXs), style.Height(theme.IconXs), style.NoShrink(true), style.TextColor(t.Attention), style.Opacity(strength), style.GroupHover(style.Opacity(1)))
+			}
+			if it.Unread > 0 {
+				kit.Dot(t.Unread, theme.RowDot).Style(style.Opacity(strength), style.GroupHover(style.Opacity(1))).
+					Label(i18n.Tf("mail.row.unread", it.Unread))
+			}
 		})
 	})
 }
 
 // hoverRow is a rowBox whose body is told whether the pointer is on it.
-func (p *mailPage) hoverRow(y float32, unread int, strength float32, body func(hovered func() bool)) ui.Element {
+func (p *mailPage) hoverRow(y float32, it mailItem, strength float32, body func(hovered func() bool)) ui.Element {
 	on := ui.NewSignal(false)
-	return rowBox(y, unread, strength, func() { body(on.Get) }).OnHover(func(in bool) { on.Set(in) })
+	return rowBox(y, it, strength, func() { body(on.Get) }).OnHover(func(in bool) { on.Set(in) })
 }
 
-// columns lays a row's sender, with under below it, and its mail side by
-// side. A sender too long for its column is cut; on hover it shows whole,
+// columns lays a row's sender, with tags' line below it unless nil, and its
+// mail side by side. A sender too long for its column is cut; on hover it shows whole,
 // over the start of the subject, up to end from the right.
-func (p *mailPage) columns(it mailItem, ink style.Color, weight style.Weight, hovered func() bool, end float32, under, body func()) {
+func (p *mailPage) columns(it mailItem, ink style.Color, weight style.Weight, hovered func() bool, end float32, tags *rowTags, body func()) {
 	c := ui.Current()
 	t, th := theme.Of(), ui.Untrack(c.Theme)
 	who := func() {
@@ -174,8 +182,8 @@ func (p *mailPage) columns(it mailItem, ink style.Color, weight style.Weight, ho
 	ui.Row().Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(th.Space(2.5)), style.Align(style.Start)).Children(func() {
 		ui.Column().Style(style.Width(p.nameWidth()), style.NoShrink(true), style.MinWidth(0), style.Gap(th.Space(0.5))).Children(func() {
 			ui.Row().Style(style.Gap(th.Space(1.5)), style.Align(style.Center)).Children(who)
-			if under != nil {
-				under()
+			if tags != nil {
+				tags.line()
 			}
 		})
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(th.Space(0.5))).Children(body)
@@ -184,6 +192,9 @@ func (p *mailPage) columns(it mailItem, ink style.Color, weight style.Weight, ho
 				ui.Row().Style(style.Shrink(1), style.MinWidth(p.nameWidth()), style.Gap(th.Space(1.5)), style.Align(style.Center), style.PaddingRight(th.Space(2)), style.Background(kit.HoverSolid(t))).Children(who)
 			})
 		})
+		if tags != nil {
+			tags.over()
+		}
 	})
 }
 
@@ -310,14 +321,14 @@ func (p *mailPage) subjectRow(it mailItem, toggleStar func()) ui.Element {
 	c := ui.Current()
 	t, th := theme.Of(), ui.Untrack(c.Theme)
 	ink := it.ink(t)
-	return rowBox(th.Space(2.5), it.Unread, 1, func() {
+	return rowBox(th.Space(2.5), it, 1, func() {
 		withAvatar(it.Who, p.itemAvatar(it), func() {
 			ui.Row().Style(style.Gap(th.Space(1.5)), style.Align(style.Center)).Children(func() {
 				ui.Text(it.subject()).Style(style.FontWeight(it.rowWeight(500)), style.TextColor(ink), style.SingleLine(true), style.Shrink(1))
 				ui.Spacer()
 				p.rowEnd(it, toggleStar)
 			})
-			ui.Row().Style(style.Gap(th.Space(1.5)), style.Align(style.Center)).Children(func() {
+			tags := p.a.rowTags(it.Labels, func() {
 				ui.Text(it.Who).Style(style.FontWeight(it.rowWeight(400)), style.TextColor(ink), style.SingleLine(true), style.Shrink(1))
 				if it.Thread && it.Count > 1 {
 					kit.Text(strconv.Itoa(it.Count), t.Text.Xs).Style(style.TextColor(t.Muted)).Style(style.NoShrink(true)).Label(i18n.Tf("reader.thread_count", it.Count))
@@ -327,8 +338,11 @@ func (p *mailPage) subjectRow(it mailItem, toggleStar func()) ui.Element {
 					kit.Text(acc, t.Text.Xs).Style(style.TextColor(t.Muted)).Style(style.SingleLine(true)).Style(style.Shrink(1))
 				}
 			})
+			ui.Column().Children(func() {
+				tags.line()
+				tags.over()
+			})
 			p.rowLine(it)
-			p.a.rowChips(it.Labels)
 		})
 	})
 }

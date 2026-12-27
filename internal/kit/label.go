@@ -21,6 +21,16 @@ type LabelChipOpts struct {
 	RemoveLabel     string
 }
 
+// LabelGlyph is a label as its icon alone, a tag for one without, in the
+// label's color.
+func LabelGlyph(icon, name string, color theme.LabelColor) ui.Element {
+	svg := icons.Get("tag")
+	if icon != "" {
+		svg = icons.Get("label-" + icon)
+	}
+	return ui.Icon(svg).Label(name).Style(s.Width(theme.IconXs), s.Height(theme.IconXs), s.NoShrink(true), s.TextColor(color.Text))
+}
+
 // LabelChip is a mail label's chip: 20 high, its icon and name in the label's color.
 func LabelChip(o LabelChipOpts) ui.Element {
 	c := ui.Current()

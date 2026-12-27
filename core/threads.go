@@ -21,6 +21,8 @@ type View struct {
 	Unified   string
 	LabelID   int64
 	AccountID int64
+	// Drafted narrows the view to conversations with a draft of the past month.
+	Drafted bool `json:",omitempty"`
 }
 
 // ThreadSummary is a conversation as listed. Count, Unread and Flagged cover the whole thread.
@@ -33,6 +35,7 @@ type ThreadSummary struct {
 	Flagged          int // messages starred
 	LastDate         time.Time
 	HasAttachments   bool
+	HasDraft         bool // a draft waits in it (draftThreads)
 	Security         gomail.SecurityReport
 	// UnsubscribeMessageID is the newest non-junk, non-archive message in the
 	// thread with a valid stored List-Unsubscribe header (0 for none).
@@ -72,6 +75,10 @@ func (s *Service) ListThreads(ctx context.Context, v View, cursor string, limit 
 	if err != nil {
 		return ThreadPage{}, err
 	}
+	if v.Drafted {
+		lq.drafted = draftThreads(sc)
+		lq.draftedArgs = draftThreadsArgs(s.draftedSince())
+	}
 	q, args, err := threadsQuery(lq, v, sc, cursor, limit+1)
 	if err != nil {
 		return ThreadPage{}, err
@@ -90,6 +97,9 @@ func (s *Service) ListThreads(ctx context.Context, v View, cursor string, limit 
 		page.Items = append(page.Items, ThreadSummary{ID: store.Int(r[0]), AccountID: store.Int(r[3]), Subject: store.Str(r[1]), LastDate: time.Unix(store.Int(r[2]), 0)})
 	}
 	if err := s.fillThreads(ctx, page.Items, sc.messages("m")); err != nil { // counts, snippet and people of the mail in the scope
+		return ThreadPage{}, err
+	}
+	if err := s.fillDrafts(ctx, sc, page.Items); err != nil {
 		return ThreadPage{}, err
 	}
 	return page, nil
@@ -121,6 +131,10 @@ func threadsQuery(q listQuery, v View, sc *accessScope, cursor string, n int) (s
 		// walking every thread and reading its message rows to test the
 		// flag. The same threads, so the same order and pages.
 		where = "t.id IN (SELECT m.thread_id FROM messages m WHERE " + cond + " AND " + sc.messages("m") + ")"
+	}
+	if q.drafted != "" { // a few threads: read once, and only they are tested
+		where = "t.id IN (" + q.drafted + ") AND " + where
+		args = append(slices.Clone(q.draftedArgs), args...)
 	}
 	last := sc.lastDate("t") // the mail in the scope's: so a page is ordered, and a cursor reads
 	if cursor != "" {

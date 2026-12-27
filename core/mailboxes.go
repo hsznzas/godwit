@@ -249,6 +249,8 @@ type listQuery struct {
 	cond, threads, inThread  string
 	args, threadArgs, inArgs []any
 	inbox                    int64
+	drafted                  string // draftThreads, for View.Drafted
+	draftedArgs              []any
 }
 
 // identityViewCond is the listQuery of identity id's mailbox (IdentityView),

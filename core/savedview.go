@@ -695,6 +695,9 @@ func (s *Service) groupPage(ctx context.Context, e *viewEval, d SavedViewDoc, al
 	if err := s.fillThreads(ctx, items, e.notIn); err != nil {
 		return ViewGroupPage{}, err
 	}
+	if err := s.fillDrafts(ctx, s.accessScope(ctx), items); err != nil {
+		return ViewGroupPage{}, err
+	}
 	if err := s.fillRecipients(ctx, e, items); err != nil {
 		return ViewGroupPage{}, err
 	}

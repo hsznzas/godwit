@@ -70,30 +70,68 @@ func TestCoreLabelsHaveTokens(t *testing.T) {
 	}
 }
 
-func TestListRowChips(t *testing.T) {
-	h, _, m := labeledMail(t)
-	h.autoLabel(m.ID, "otp")
-	h.autoLabel(m.ID, "travel")
-	if err := h.env.Svc.SetLabel(context.Background(), []int64{m.ID}, h.labelID("notice"), true); err != nil {
-		t.Fatal(err)
+// A list row's labels are icons on the sender's second line, so that a
+// labelled row is no higher than another; they open with their names while
+// the pointer is on that line.
+func TestListRowTags(t *testing.T) {
+	h, acc, m := labeledMail(t)
+	h.post(func() { h.app.mail.labelsOpen = false })
+	height := func() float32 {
+		who, _ := h.tt.Find("bob@example.com")
+		snippet, _ := h.tt.Find("your flight")
+		return snippet.Y + snippet.H - who.Y
 	}
-	h.waitMail("two chips and +1", func() bool { return h.tt.HasText("航班与出行") && h.tt.HasText("+1") })
-	h.see("验证码")
-	if h.tt.HasText("通知") && h.countTexts("通知") > 1 {
-		t.Errorf("the third label shows in the row: %q", h.tt.Texts())
+	h.tt.Frame()
+	bare := height()
+	for _, slug := range []string{"otp", "travel", "notice", "bill"} {
+		h.autoLabel(m.ID, slug)
+	}
+	h.waitMail("three icons and +1", func() bool { return h.tt.HasText("+1") })
+	h.tt.Frame()
+	if got := height(); got != bare {
+		t.Errorf("the row is %v high with labels, %v without", got, bare)
+	}
+	more, _ := h.tt.Find("+1")
+	who, _ := h.tt.Find("bob@example.com")
+	subject, _ := h.tt.Find("Check-in open")
+	account, ok := h.tt.Find(accountName(acc))
+	if !ok || more.Y < who.Y+who.H-1 || more.X+more.W > subject.X {
+		t.Errorf("labels at %v, want them under the sender at %v, beside the account at %v", more, who, account)
+	}
+	names := func() (n int) {
+		for _, l := range h.app.labels {
+			if slices.Contains([]string{"otp", "travel", "notice", "bill"}, l.Slug) && h.countExact(l.Name) > 0 {
+				n++
+			}
+		}
+		return n
+	}
+	closed := names()
+	h.tt.MoveTo(more.Center())
+	h.tt.Advance(theme.MotionBase)
+	if got := names(); got != 4 || h.tt.HasText("+1") && closed == 4 {
+		t.Errorf("%d labels named with the pointer on them, want 4 (%d before)", got, closed)
+	}
+	if got := height(); got != bare {
+		t.Errorf("the row grew to %v as its labels opened, from %v", got, bare)
+	}
+	h.tt.MoveTo(subject.Center())
+	h.tt.Advance(theme.MotionBase)
+	if got := names(); got != closed {
+		t.Errorf("%d labels named once the pointer left, want %d", got, closed)
 	}
 }
 
-func TestSearchRowChips(t *testing.T) {
+func TestSearchRowTags(t *testing.T) {
 	h, _, m := labeledMail(t)
-	h.autoLabel(m.ID, "otp")
-	h.autoLabel(m.ID, "travel")
-	h.autoLabel(m.ID, "notice")
+	for _, slug := range []string{"otp", "travel", "notice", "bill"} {
+		h.autoLabel(m.ID, slug)
+	}
 	p := h.app.mail
 	p.searchOpen = true
 	p.query = "Check-in"
 	p.runSearch()
-	h.until("results with chips", func() bool { h.tt.Frame(); return p.searched && h.tt.HasText("+1") })
+	h.until("results with tags", func() bool { h.tt.Frame(); return p.searched && h.tt.HasText("+1") })
 }
 
 func TestSidebarLabels(t *testing.T) {

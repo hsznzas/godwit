@@ -35,6 +35,14 @@ const (
 	searchLimit = 200 // the most results a search reads, as many as the palette shows
 )
 
+// What the list's tabs show (mailPage.filter): all mail, the unread of what is
+// loaded, or the conversations with a draft of the past month (View.Drafted).
+const (
+	filterAll = iota
+	filterUnread
+	filterDrafts
+)
+
 // mailItem is a row of the list: a thread, or a message (flat view, search).
 type mailItem struct {
 	ID                     int64
@@ -44,6 +52,7 @@ type mailItem struct {
 	Date                   time.Time
 	Count, Unread, Flagged int
 	Attach                 bool
+	Draft                  bool                // a draft waits in the conversation
 	Msg                    core.MessageSummary // a message row's own summary
 	Labels                 []core.AppliedLabel
 	Security               gomail.SecurityReport
@@ -60,13 +69,13 @@ type mailItem struct {
 
 func threadItem(t core.ThreadSummary) mailItem {
 	return mailItem{ID: t.ID, AccountID: t.AccountID, Thread: true, Who: strings.Join(t.Participants, ", "), Subject: t.Subject, Snippet: t.Snippet,
-		Date: t.LastDate, Count: t.Count, Unread: t.Unread, Flagged: t.Flagged, Attach: t.HasAttachments,
+		Date: t.LastDate, Count: t.Count, Unread: t.Unread, Flagged: t.Flagged, Attach: t.HasAttachments, Draft: t.HasDraft,
 		Security: t.Security, UnsubMsgID: t.UnsubscribeMessageID, Msg: core.MessageSummary{From: t.From}}
 }
 
 func messageItem(m core.MessageSummary) mailItem {
 	it := mailItem{ID: m.ID, Who: cmp.Or(m.FromName, displayName(m.From)), Subject: m.Subject, Snippet: m.Snippet, Date: m.Date,
-		Count: 1, Attach: m.HasAttachments, Msg: m, Security: m.Security}
+		Count: 1, Attach: m.HasAttachments, Draft: m.HasDraft, Msg: m, Security: m.Security}
 	if m.HasUnsubscribe {
 		it.UnsubMsgID = m.ID
 	}
@@ -124,9 +133,10 @@ type mailPage struct {
 	reloadSeq uint64
 	searchSeq uint64
 
-	main   listSel // the list's choice and place
-	found  listSel // the search results', apart: they are other rows
-	filter int     // 0 all, 1 unread
+	main    listSel // the list's choice and place
+	found   listSel // the search results', apart: they are other rows
+	filter  int     // filterAll, filterUnread or filterDrafts
+	drafted bool    // items were read under filterDrafts
 
 	folders                  map[int64][]core.Folder // by account
 	outbox                   []outboxEntry           // every account's
@@ -425,7 +435,9 @@ func (p *mailPage) reloadList(cached bool) {
 	a := p.a
 	v := p.shownView()
 	reset := v != p.view
-	if !reset && p.list.loading {
+	drafted := p.filter == filterDrafts
+	refiltered := !reset && drafted != p.drafted // other rows of the same view
+	if !reset && !refiltered && p.list.loading {
 		p.listAgain = true
 		p.countsDue = p.countsDue || a.fresh != nil // a load just landed: the reload after reads what it read
 		p.reloadLater(cached)
@@ -482,6 +494,12 @@ func (p *mailPage) reloadList(cached bool) {
 		p.sending.ask = false // a warnings dialog does not outlive its view
 		want, toEnd = 0, false
 	}
+	if refiltered {
+		p.items, p.cursor, p.stalled = nil, "", false
+		p.clearLeaving()
+		want, toEnd = 0, false
+	}
+	p.drafted = drafted
 	if p.searched {
 		p.search()
 	}
@@ -618,7 +636,9 @@ func (p *mailPage) reloadList(cached bool) {
 				return cmp.Or(y.Date.Compare(x.Date), cmp.Compare(y.ID, x.ID))
 			})
 		default:
-			items, cursor, err = fetchItems(ctx, a.svc, v, threads, "", want, toEnd)
+			lv := v
+			lv.Drafted = drafted
+			items, cursor, err = fetchItems(ctx, a.svc, lv, threads, "", want, toEnd)
 		}
 		if hook != nil {
 			hook()
@@ -783,6 +803,7 @@ func (p *mailPage) loadMore() bool {
 	}
 	a := p.a
 	v, threads, cursor := p.view, p.threads, p.cursor
+	v.Drafted = p.drafted
 	var got []mailItem
 	var next string
 	p.list.Run(a, func(ctx context.Context) (err error) {
@@ -815,7 +836,7 @@ func (p *mailPage) visibleBase() []mailItem {
 	switch {
 	case p.searched:
 		return p.results
-	case p.filter == 0 || p.savedViewID() != 0: // a view says what it is about in its groups
+	case p.filter != filterUnread || p.savedViewID() != 0: // a view says what it is about in its groups
 		return p.items
 	}
 	open := p.openKey()
@@ -1822,10 +1843,13 @@ func (p *mailPage) showsFilterTabs() bool {
 }
 
 func (p *mailPage) filterTabs() {
-	kit.Tabs(live.SigChoice(&p.filter), kit.TabsOpts{}, kit.TabLabels(i18n.T("mail.filter.all"), i18n.T("mail.filter.unread"))).Style(style.NoShrink(true)).OnChange(func() {
+	kit.Tabs(live.SigChoice(&p.filter), kit.TabsOpts{}, kit.TabLabels(i18n.T("mail.filter.all"), i18n.T("mail.filter.unread"), i18n.T("mail.filter.drafts"))).Style(style.NoShrink(true)).OnChange(func() {
 		live.Sync()
 		defer live.Bump()
 		p.main.kept = "" // the filter chosen applies to the mail open too
+		if (p.filter == filterDrafts) != p.drafted {
+			p.reloadList(true)
+		}
 	})
 }
 
@@ -2149,7 +2173,7 @@ func (p *mailPage) mailList(ls *listSel) {
 				return ""
 			}
 			switch {
-			case len(p.leaving) == 0 && (loading && p.filter == 0 || p.pagingUnread()):
+			case len(p.leaving) == 0 && (loading && p.filter != filterUnread || p.pagingUnread()):
 				return "placeholder" // the first load: placeholder rows
 			case !p.searched && p.filter == 0 && len(p.leaving) == 0 && p.initialSyncing():
 				return "syncing"
@@ -2157,8 +2181,10 @@ func (p *mailPage) mailList(ls *listSel) {
 				return "results"
 			case p.savedViewID() != 0:
 				return "view"
-			case p.filter != 0:
+			case p.filter == filterUnread:
 				return "unread"
+			case p.filter == filterDrafts:
+				return "drafts"
 			}
 			return "empty"
 		}, func(state string) {
@@ -2177,6 +2203,8 @@ func (p *mailPage) mailList(ls *listSel) {
 				p.viewEmpty()
 			case "unread":
 				listEmpty(kit.EmptyOpts{Icon: p.viewIcon(), Title: i18n.T("mail.no_unread_messages")})
+			case "drafts":
+				listEmpty(kit.EmptyOpts{Icon: "file-pen", Title: i18n.T("mail.no_new_drafts")})
 			case "empty":
 				listEmpty(kit.EmptyOpts{Icon: p.viewIcon(), Title: i18n.T("mail.empty")})
 			}
@@ -2223,7 +2251,7 @@ func (p *mailPage) mailList(ls *listSel) {
 		d := data.Peek()
 		var started bool
 		if last >= len(d.es)-5 {
-			if slices.ContainsFunc(d.rows, func(it mailItem) bool { return p.filter == 0 || it.Unread > 0 }) || p.pagingUnread() {
+			if slices.ContainsFunc(d.rows, func(it mailItem) bool { return p.filter != filterUnread || it.Unread > 0 }) || p.pagingUnread() {
 				started = p.loadMore()
 			}
 			if p.loadOlder() {
@@ -2295,7 +2323,7 @@ func sameKeys[T any, K comparable](key func(T) K) func(a, b []T) bool {
 // pagingUnread says the unread filter's view still counts unread mail
 // beyond the loaded pages: then it pages on, behind placeholder rows.
 func (p *mailPage) pagingUnread() bool {
-	return p.filter != 0 && p.hasUnread() && p.cursor != "" && !p.stalled && !p.searched
+	return p.filter == filterUnread && p.hasUnread() && p.cursor != "" && !p.stalled && !p.searched
 }
 
 // rowIndex is the index of the row of key in rows, -1 for none.
@@ -2570,7 +2598,7 @@ func (p *mailPage) resultRow(it mailItem) ui.Element {
 	c := ui.Current()
 	t, th := theme.Of(), ui.Untrack(c.Theme)
 	q := p.hlQuery
-	return rowBox(th.Space(2.5), it.Unread, 1, func() {
+	return rowBox(th.Space(2.5), it, 1, func() {
 		who := p.resultWho(it)
 		withAvatar(who, p.itemAvatar(it), func() {
 			ui.Row().Style(style.Gap(th.Space(1.5)), style.Align(style.Center)).Children(func() {
@@ -2591,10 +2619,17 @@ func (p *mailPage) resultRow(it mailItem) ui.Element {
 			if it.Snippet != "" {
 				marked(it.Snippet, q).Style(style.FontSize(t.Text.Xs), style.TextColor(t.Muted), style.SingleLine(true))
 			}
+			var folder func()
 			if line := p.folderLine(it); line != "" {
-				kit.Text(line, t.Text.Xs).Style(style.TextColor(t.Muted)).Style(style.SingleLine(true))
+				folder = func() {
+					kit.Text(line, t.Text.Xs).Style(style.TextColor(t.Muted), style.SingleLine(true), style.Shrink(1))
+				}
 			}
-			p.a.rowChips(it.Labels)
+			tags := p.a.rowTags(it.Labels, folder)
+			ui.Column().Children(func() {
+				tags.line()
+				tags.over()
+			})
 		})
 	})
 }

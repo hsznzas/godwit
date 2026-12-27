@@ -460,6 +460,7 @@
   },
   "mail_filter_label_name": "Filter by label",
   "mail_filter_unread": "Unread",
+  "mail_filter_drafts": "New Drafts",
   "mail_folder_archive": "Archive",
   "mail_folder_collapse": "Collapse {arg1}",
   "@mail_folder_collapse": {
@@ -521,6 +522,7 @@
   "mail_purge_title": "Delete permanently?",
   "mail_resize_list": "Resize the list",
   "mail_row_unread": "{arg1, number, ::group-off} unread",
+  "mail_row_draft": "A draft waits here",
   "@mail_row_unread": {
     "placeholders": {
       "arg1": {
@@ -2108,7 +2110,7 @@
   "settings_labels_display_both": "Icon and text",
   "settings_labels_display_icon": "Icon only",
   "settings_labels_display_style": "Display style",
-  "settings_labels_display_style_help": "How labels are shown in the mail list and thread",
+  "settings_labels_display_style_help": "How labels are shown in the open conversation; the mail list shows their icons",
   "settings_labels_display_text": "Text only",
   "settings_labels_edit": "Edit “{arg1}”",
   "@settings_labels_edit": {
@@ -3641,6 +3643,7 @@
   },
   "mail_folder_empty": "Folder is already empty",
   "mail_no_unread_messages": "No unread messages",
+  "mail_no_new_drafts": "No drafts from the past month",
   "palette_action_empty_trash": "Empty Trash",
   "palette_action_empty_spam": "Empty Spam",
   "palette_action_mark_all_read": "Mark all as read",

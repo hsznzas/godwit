@@ -13,11 +13,11 @@ import (
 	"github.com/godwit-email/godwit/core"
 	"github.com/godwit-email/godwit/core/coretest"
 	"github.com/godwit-email/godwit/internal/live"
-	"github.com/godwit-email/godwit/internal/theme"
 )
 
 // A row is the sender's avatar, the sender's column, and the mail's: the
-// subject, the snippet and the labels, all at that column's left edge.
+// subject and the snippet at that column's left edge. The labels are under the
+// sender.
 func TestMailRowAvatar(t *testing.T) {
 	h, _, m := labeledMail(t)
 	h.autoLabel(m.ID, "otp")
@@ -48,11 +48,10 @@ func TestMailRowAvatar(t *testing.T) {
 			t.Errorf("%s at x %v, want one column right of the sender's, past %v", name, x, want)
 		}
 	}
-	// The chip starts the column; its name follows its padding and icon.
-	if chip.X < subject.X || chip.X-subject.X > theme.LabelChip+theme.IconXs {
-		t.Errorf("chip name at x %v, subject at x %v: want the chip at the mail's column", chip.X, subject.X)
+	if chip.X < who.X || chip.X+chip.W > subject.X {
+		t.Errorf("label at %v, subject at x %v: want the label in the sender's column, at x %v", chip, subject.X, who.X)
 	}
-	if !(math.Abs(float64(who.Y-subject.Y)) < 4 && subject.Y < snippet.Y && snippet.Y < chip.Y) {
+	if !(math.Abs(float64(who.Y-subject.Y)) < 4 && subject.Y < snippet.Y && who.Y+who.H <= chip.Y+1) {
 		t.Errorf("lines out of order: %v %v %v %v", who, subject, snippet, chip)
 	}
 }

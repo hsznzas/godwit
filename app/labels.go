@@ -15,13 +15,6 @@ import (
 	"github.com/godwit-email/godwit/internal/theme"
 )
 
-// listChips is how many chips a list row shows before "+N"; listIconChips,
-// with icon-only chips, which are narrower.
-const (
-	listChips     = 2
-	listIconChips = 4
-)
-
 // label is the label of an id, as the last load read it.
 func (a *App) label(id int64) (core.Label, bool) {
 	for _, l := range a.labels {
@@ -47,27 +40,6 @@ func (a *App) labelChip(al core.AppliedLabel, menu func(*ui.Menu), onRemove func
 		o.OnRemove, o.RemoveLabel = onRemove, i18n.Tf("reader.labels.remove", l.Name)
 	}
 	kit.LabelChip(o)
-}
-
-// rowChips is a list row's labels: the first listChips (listIconChips for icons), then "+N".
-func (a *App) rowChips(ls []core.AppliedLabel) {
-	c := ui.Current()
-	if len(ls) == 0 {
-		return
-	}
-	t, th := theme.Of(), ui.Untrack(c.Theme)
-	maxChips := listChips
-	if a.settings.LabelDisplay == core.LabelDisplayIcon {
-		maxChips = listIconChips
-	}
-	ui.Row().Style(s.Gap(th.Space(1)), s.Align(s.Center), s.Margin(th.Space(1), 0, 0, 0)).Children(func() {
-		for _, l := range ls[:min(len(ls), maxChips)] {
-			a.labelChip(l, nil, nil)
-		}
-		if n := len(ls) - maxChips; n > 0 {
-			kit.Text(i18n.Tf("label.more", n), t.Text.Xs).Style(s.TextColor(t.Muted))
-		}
-	})
 }
 
 // withLabels fills the items' labels: a thread's from any of its messages.
