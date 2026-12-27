@@ -40,6 +40,11 @@ export default {
     notarize: env.NOTARY_KEYCHAIN ? { keychainProfile: "notary", keychain: env.NOTARY_KEYCHAIN } : undefined,
   },
   windows: { signCommand: env.WINDOWS_SIGN_COMMAND },
-  // No `updates` feed: this is a modified copy, and the official feed
-  // (dl.godwit.email) would replace it with the original Godwit.
+  // This copy's own releases and key: the official feed (dl.godwit.email) would
+  // replace it with the original Godwit. The secret half stays on the maintainer's
+  // Mac and in a password manager (docs/adr/0074-updates-from-this-copy.md).
+  updates: {
+    publicKey: "O/vGxNCMZgse8CX1ze0sXO5wOu021/wGoeRs7YkMy70=",
+    github: "hsznzas/godwit",
+  },
 };
