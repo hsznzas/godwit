@@ -20,13 +20,16 @@ if state=$(gh release view "v$version" -R hsznzas/godwit --json isDraft --jq .is
   exit 1
 fi
 
+# The first build has no key: it runs the web build, whose packages' scripts
+# would otherwise have the key in their environment.
 mise run web:install
 mise run native:translate
 mise run native:apple-intelligence
 mise run native:guard-coreml
+mise exec -- go tool mygo build -platform darwin/arm64 -skip-dmg -skip-notarize
 MYGO_UPDATER_PRIVATE_KEY=$(cat "$key")
 export MYGO_UPDATER_PRIVATE_KEY
-mise exec -- go tool mygo build -platform darwin/arm64 -skip-notarize -upload
+mise exec -- go tool mygo build -platform darwin/arm64 -skip-notarize -skip-build-command -upload
 
 echo "Draft v$version is ready. Publish it with:"
 echo "  gh release edit v$version -R hsznzas/godwit --draft=false --latest"

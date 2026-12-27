@@ -610,10 +610,34 @@ func (p *platform) LatestVersion(ctx context.Context) (string, error) {
 		return v, nil
 	}
 	u, err := mygo.Updater.Check(ctx)
-	if err != nil || u == nil {
+	if err != nil || u == nil || u.Version == skippedVersion() {
 		return "", err
 	}
 	return u.Version, nil
+}
+
+// skippedVersion is the version the user chose to skip in the updater's window,
+// read from the updater.json it keeps, as the plugin does not tell it.
+func skippedVersion() string {
+	dir, err := mygo.App.Path(mygo.PathUserData)
+	if err != nil {
+		return ""
+	}
+	return skippedIn(filepath.Join(dir, "updater.json"))
+}
+
+func skippedIn(file string) string {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return "" // the window was never used
+	}
+	var st struct {
+		SkippedVersion string `json:"skippedVersion"`
+	}
+	if err := json.Unmarshal(b, &st); err != nil {
+		log.Printf("reading %s: %v", filepath.Base(file), err)
+	}
+	return st.SkippedVersion
 }
 
 // quietUpdater turns the updater's own background checks off: the app checks

@@ -338,7 +338,7 @@ func (s *Service) readCalendarsWith(ctx context.Context, acc Account, reader cal
 			return err
 		case errors.Is(err, calendars.ErrDenied): // a shared one whose details are not the user's to see
 			slog.Info("calendar not readable", "account", acc.ID, "calendar", k.id)
-			continue
+			c.Version, evs = "", nil // what it had is no longer the user's to see either
 		case err != nil: // its events stay as last read
 			errs = append(errs, err)
 			continue

@@ -525,6 +525,9 @@ func (p *palette) actions() []palItem {
 		{icon: "plus", title: i18n.T("palette.action.add_account"), open: a.openAddAccount},
 		{icon: "settings", title: i18n.T("palette.action.settings"), open: a.OpenSettings},
 	}
+	if a.route.Page == PageMail && a.mail.filter == filterDrafts { // as the list's menu (viewReadMenu)
+		all = slices.DeleteFunc(all, func(it palItem) bool { return it.title == i18n.T("palette.action.mark_all_read") })
+	}
 	q := []rune(strings.TrimSpace(p.query))
 	return slices.DeleteFunc(all, func(it palItem) bool {
 		for i := range it.title {

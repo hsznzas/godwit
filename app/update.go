@@ -38,6 +38,7 @@ type updateState struct {
 	step    updateStep
 	percent int    // of the download, while it installs
 	noted   string // the version a notification was shown for
+	staged  bool   // the updater's window installed one meanwhile
 }
 
 // watchLatest reads the newer version now and every latestEvery after.
@@ -114,6 +115,7 @@ func (a *App) Update() {
 // installed a newer version. UI thread.
 func (a *App) UpdateInstalled(version string) {
 	defer live.Bump() // called from the platform, outside the view's handlers
+	a.update.staged = true
 	if a.update.step == updateOffered && version != "" {
 		a.update.version, a.update.step = version, updateReady
 	}
@@ -137,6 +139,10 @@ func (a *App) installUpdate(clicked bool) {
 	}, func(err error) {
 		if err != nil {
 			a.logf("installing the update: %v", err)
+			if a.update.staged {
+				a.update.step = updateReady
+				return
+			}
 			a.update.step = updateOffered
 			if clicked {
 				a.toastAs(kit.ToastError, i18n.T("shell.update.failed"))

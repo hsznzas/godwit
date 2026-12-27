@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/godwit-email/godwit/core"
@@ -53,6 +54,9 @@ func TestDraftsInTheList(t *testing.T) {
 	h.until("only the drafted conversation", func() bool { h.tt.Frame(); return len(h.items()) == 1 && h.items()[0].Subject == "Lunch" })
 	if h.tt.HasText("Report") {
 		t.Error("a conversation without a draft is listed")
+	}
+	if all := (&palette{a: h.app}).actions(); slices.ContainsFunc(all, func(it palItem) bool { return it.title == i18n.T("palette.action.mark_all_read") }) {
+		t.Error("New Drafts offers to mark the whole inbox as read")
 	}
 	if err := h.env.Svc.DeleteDraft(bg, d.ID); err != nil {
 		t.Fatal(err)

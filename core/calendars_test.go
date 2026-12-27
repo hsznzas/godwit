@@ -157,14 +157,16 @@ func TestCalendarFailuresKeepEvents(t *testing.T) {
 
 	e.srv.Fail("Work", 403) // one calendar's refusal is not the account's
 	require.NoError(t, e.s.SyncCalendars(bg, e.acc.ID))
-	assert.Equal(t, []string{"w", "h2"}, e.titles(t, from, to))
+	assert.Equal(t, []string{"h2"}, e.titles(t, from, to), "what may no longer be read is not kept")
+	e.srv.Fail("Work", 0)
+	require.NoError(t, e.s.SyncCalendars(bg, e.acc.ID))
+	assert.Equal(t, []string{"w", "h2"}, e.titles(t, from, to), "allowed again, it is back")
 
 	e.srv.Fail("", 503)
 	require.Error(t, e.s.SyncCalendars(bg, e.acc.ID))
 	assert.Len(t, e.titles(t, from, to), 2)
 
 	e.srv.Fail("", 0)
-	e.srv.Fail("Work", 0)
 	e.srv.Remove("Work")
 	require.NoError(t, e.s.SyncCalendars(bg, e.acc.ID))
 	assert.Equal(t, []string{"h2"}, e.titles(t, from, to))

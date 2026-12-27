@@ -103,7 +103,14 @@ func appendIn(out []Event, ev Event, from, to time.Time) []Event {
 }
 
 // occurrences are when p starts, near enough to [from, to) to touch it.
-func occurrences(p parsed, from, to time.Time) ([]time.Time, error) {
+// A rule comes from whoever sent the invitation, so it is bounded to one start
+// a day, and one the library panics on is an error like any it cannot read.
+func occurrences(p parsed, from, to time.Time) (starts []time.Time, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			starts, err = nil, fmt.Errorf("calendar: bad repeat rule: %v", r)
+		}
+	}()
 	if p.rule == "" && len(p.dates) == 0 {
 		return []time.Time{p.Start}, nil
 	}
@@ -117,8 +124,11 @@ func occurrences(p parsed, from, to time.Time) ([]time.Time, error) {
 			return nil, fmt.Errorf("calendar: bad repeat rule: %w", err)
 		}
 		// No calendar repeats by the hour; such a rule would only run for ever.
-		if opt.Freq > rrule.DAILY {
+		if opt.Freq > rrule.DAILY || len(opt.Byhour) > 1 || len(opt.Byminute) > 1 || len(opt.Bysecond) > 1 {
 			return nil, errors.New("calendar: repeats more often than daily")
+		}
+		if opt.Interval < 0 || len(opt.Byeaster) > 0 { // BYEASTER is the library's own, in no calendar
+			return nil, errors.New("calendar: bad repeat rule")
 		}
 		opt.Dtstart = p.Start
 		if opt.Until.IsZero() || opt.Until.After(to) {

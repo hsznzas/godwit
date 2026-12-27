@@ -1441,7 +1441,7 @@ func (p *mailPage) viewUnread(v core.View) (n int, ok bool) {
 // no mail row: the list's own, and the day's heading above the rows.
 func (p *mailPage) viewReadMenu(m *ui.Menu) {
 	n, ok := p.viewUnread(p.view)
-	if !ok {
+	if !ok || p.filter == filterDrafts { // it would mark the whole view, not what New Drafts shows
 		return
 	}
 	m.Item(i18n.T("mail.mark_all_read")).Icon(menuIcon("check")).Disabled(n == 0).OnClick(func() {

@@ -145,3 +145,16 @@ func TestPercentOf(t *testing.T) {
 		}
 	}
 }
+
+// The updater's window installed it while the card's own try failed: it waits
+// for the relaunch, and is not offered again.
+func TestUpdateWindowWinsOverAFailure(t *testing.T) {
+	h, _ := withAccount(t)
+	h.plat.updateGate = make(chan error)
+	h.offer("9.0.0")
+	h.click(i18n.T("shell.update.install"))
+	h.called("InstallUpdate")
+	h.post(func() { h.app.UpdateInstalled("9.0.0") })
+	h.plat.updateGate <- errors.New("busy")
+	h.see(i18n.T("shell.update.relaunch"))
+}

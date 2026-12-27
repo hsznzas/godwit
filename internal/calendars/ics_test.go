@@ -2,6 +2,7 @@ package calendars
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -122,5 +123,28 @@ func TestExpandHostileRules(t *testing.T) {
 	for _, junk := range []string{"", "BEGIN:VCALENDAR", object("", "SUMMARY:no start"), object("", "DTSTART:junk")} {
 		_, err := expand(junk, "", at("2026-06-01T00:00:00Z"), at("2026-07-01T00:00:00Z"))
 		assert.Error(t, err, junk)
+	}
+}
+
+// A repeat rule is whatever an invitation says: one that repeats within the
+// day, or that the library cannot take, is an error and never a crash.
+func TestHostileRepeatRules(t *testing.T) {
+	list := func(n int) string {
+		var s []string
+		for i := range n {
+			s = append(s, strconv.Itoa(i))
+		}
+		return strings.Join(s, ",")
+	}
+	for _, rule := range []string{
+		"FREQ=YEARLY;BYEASTER=1000",
+		"FREQ=DAILY;BYHOUR=" + list(24) + ";BYMINUTE=" + list(60),
+		"FREQ=DAILY;BYSECOND=" + list(60),
+		"FREQ=DAILY;INTERVAL=-1",
+		"FREQ=SECONDLY",
+	} {
+		_, err := expand(object("", "DTSTART:20260101T090000Z\nDTEND:20260101T100000Z\nRRULE:"+rule), "me@example.com",
+			at("2026-01-01T00:00:00Z"), at("2027-01-01T00:00:00Z"))
+		assert.Error(t, err, rule)
 	}
 }
