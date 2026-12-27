@@ -1,7 +1,9 @@
 package app
 
 import (
+	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -9,6 +11,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/godwit-email/godwit/core"
+	gomail "github.com/godwit-email/godwit/core/mail"
 	"github.com/godwit-email/godwit/internal/i18n"
 	"github.com/godwit-email/godwit/internal/icons"
 	"github.com/godwit-email/godwit/internal/kit"
@@ -36,26 +39,51 @@ func newProgramReply(ds []core.Draft) programReply {
 
 // draftPreview is a draft's first words, on one line.
 func draftPreview(d core.Draft) string {
-	return strings.Join(strings.Fields(richtext.FromComposeHTML(d.HTML).PlainText()), " ")
+	written, _, _ := gomail.SplitDraft(d.HTML) // without the mail it quotes
+	return strings.Join(strings.Fields(richtext.FromComposeHTML(written).PlainText()), " ")
 }
 
-// ownDraft is a reply or forward the user left unsent, as its card shows it.
+// ownDraft is a reply or forward the user left unsent, as its card shows it:
+// Godwit's own draft id, or (server) message id in the server's Drafts folder.
 type ownDraft struct {
 	id      int64
+	server  bool
+	folder  int64 // a server one's
 	preview string
 	at      time.Time
 }
 
-// newOwnDrafts are the cards of a thread's own drafts; of a message shown
-// alone (not 0), only those that answer it.
-func newOwnDrafts(ds []core.Draft, message int64) []ownDraft {
-	var out []ownDraft
-	for _, d := range ds {
-		if message == 0 || d.SourceMessageID == message {
-			out = append(out, ownDraft{d.ID, draftPreview(d), d.UpdatedAt})
+// card is what the reader scrolls to it by, apart from any message shown.
+func (d ownDraft) card() int64 {
+	if d.server {
+		return d.id
+	}
+	return -d.id
+}
+
+// newOwnDrafts are the cards of a thread's own drafts, oldest first.
+func newOwnDrafts(ds []core.Draft) []ownDraft {
+	out := make([]ownDraft, len(ds))
+	for i, d := range ds {
+		out[i] = ownDraft{id: d.ID, preview: draftPreview(d), at: d.UpdatedAt}
+	}
+	return sortDrafts(out)
+}
+
+// withServerDrafts are ds and the drafts of the thread's msgs kept on the
+// server, but message shown, which shows as itself.
+func (r *reader) withServerDrafts(ds []ownDraft, msgs []core.MessageSummary, shown int64) []ownDraft {
+	out := slices.Clone(ds)
+	for _, m := range msgs {
+		if m.ID != shown && r.inServerDrafts(m) {
+			out = append(out, ownDraft{id: m.ID, server: true, folder: m.FolderID, preview: m.Snippet, at: m.Date})
 		}
 	}
-	return out
+	return sortDrafts(out)
+}
+
+func sortDrafts(ds []ownDraft) []ownDraft {
+	return slices.SortedStableFunc(slices.Values(ds), func(a, b ownDraft) int { return a.at.Compare(b.at) })
 }
 
 // draftEdge is the dashed edge that sets a draft apart from the mail around
@@ -93,14 +121,35 @@ func (r *reader) discardDialog() {
 
 // discardServerDraft moves m, a draft in the server's Drafts folder, to Trash,
 // where it can be taken back: no need to ask.
-func (p *mailPage) discardServerDraft(m core.MessageSummary) {
-	p.batchScoped("delete", []mailItem{messageItem(m)}, true)
+// It moves m alone whatever the list shows: in Trash, the list's own delete
+// is a permanent one.
+func (p *mailPage) discardServerDraft(m core.MessageSummary) { p.discardOnServer(m.ID, m.FolderID) }
+
+func (p *mailPage) discardOnServer(id, folder int64) {
+	a, acc := p.a, p.accountOf(folder)
+	if why := a.unsupported(acc, core.ActionFeatures["delete"]); why != "" {
+		a.toastAs(kit.ToastWarning, why)
+		return
+	}
+	a.writes.Chain(fmt.Sprintf("account:%d", acc), func(ctx context.Context) error { return a.svc.Delete(ctx, []int64{id}) }, func(err error) {
+		if err != nil {
+			a.toastErr(err)
+			return
+		}
+		p.discarded = maps.Clone(p.discarded)
+		if p.discarded == nil {
+			p.discarded = map[int64]bool{}
+		}
+		p.discarded[id] = true
+		p.reload()
+		p.reader.sync(true)
+	})
 }
 
 // discardedDraft reports whether m is a draft thrown in Trash. Its
 // conversation leaves it out: there it would look like mail that was sent.
 func (p *mailPage) discardedDraft(m core.MessageSummary) bool {
-	return slices.Contains(m.Flags, `\Draft`) && len(m.FolderIDs) > 0 && !slices.ContainsFunc(m.FolderIDs, func(id int64) bool {
+	return (p.discarded[m.ID] || slices.Contains(m.Flags, `\Draft`)) && len(m.FolderIDs) > 0 && !slices.ContainsFunc(m.FolderIDs, func(id int64) bool {
 		f, ok := p.folder(id)
 		return !ok || f.Role != "trash"
 	})
@@ -119,34 +168,32 @@ func (r *reader) ownDraftCards() {
 func (r *reader) ownDraftCard(d ownDraft) {
 	c := ui.Current()
 	t, th := theme.Of(), ui.Untrack(c.Theme)
-	open := func() { r.p.a.OpenDraft(d.id) }
+	open, discard := func() { r.p.a.OpenDraft(d.id) }, func() { r.askDiscard(d.id) }
+	if d.server {
+		open, discard = func() { r.p.a.openServerDraft(d.id) }, func() { r.p.discardOnServer(d.id, d.folder) }
+	}
 	box := r.column()
-	r.revealAt(-d.id, box)
+	r.revealAt(d.card(), box)
 	box.Children(func() {
 		paperButton(open).Style(s.AlignSelf(s.Stretch), s.Height(th.Space(11)), s.Gap(th.Space(2.5)), s.Padding(0, th.Space(3)), draftEdge(t)).
 			ContextMenu(func(m *ui.Menu) {
 				m.Item(i18n.T("reader.edit_draft")).OnClick(live.H(open))
-				m.Item(i18n.T("reader.draft.discard")).OnClick(live.H(func() { r.askDiscard(d.id) }))
+				m.Item(i18n.T("reader.draft.discard")).OnClick(live.H(discard))
 			}).Children(func() {
 			draftBadge()
 			ui.Text(d.preview).Style(s.TextColor(t.Muted), s.SingleLine(true), s.Grow(1), s.Shrink(1))
 			editDraftButton(open)
-			discardDraftButton(func() { r.askDiscard(d.id) })
+			discardDraftButton(discard)
 			kit.Text(listTime(r.p.a.clock.Now(), d.at), t.Text.Xs).Style(s.TextColor(t.Muted), s.NoShrink(true))
 		})
 	})
 }
 
 // newestDraft is the card to scroll to for the thread's draft: a message kept
-// in Drafts on the server, or (negative) one of ownDrafts; 0 for none.
+// in Drafts on the server, or one of ownDrafts (card); 0 for none.
 func (r *reader) newestDraft() int64 {
-	if n := len(r.ownDrafts); n > 0 {
-		return -r.ownDrafts[n-1].id
-	}
-	for i := len(r.msgs) - 1; i >= 0; i-- {
-		if r.inServerDrafts(r.msgs[i]) {
-			return r.msgs[i].ID
-		}
+	if ds := r.withServerDrafts(r.ownDrafts, r.msgs, 0); len(ds) > 0 {
+		return ds[len(ds)-1].card()
 	}
 	return 0
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -38,6 +39,17 @@ func TestOwnDraftShowsInItsThread(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.waitMail("the draft's card", func() bool { return h.tt.HasText(i18n.T("reader.edit_draft")) })
+	if ds := h.app.mail.reader.ownDrafts; len(ds) != 1 || strings.Contains(ds[0].preview, "can you come") {
+		t.Fatalf("the card quotes the mail it answers: %+v", ds)
+	}
+	d.HTML = "<p>On second thought, no.</p>"
+	if d, err = h.env.Svc.SaveDraft(bg, d); err == nil {
+		err = h.env.Svc.FlushServerDraft(bg, d.ID) // as its window does, closing
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.waitMail("what was typed", func() bool { return h.tt.HasText("On second thought, no.") })
 	h.click(i18n.T("reader.edit_draft"))
 	h.until("its compose window", func() bool { return h.opens(d.ID) == 1 })
 	h.click(i18n.T("reader.draft.discard"))
@@ -108,4 +120,84 @@ func TestLinkRows(t *testing.T) {
 			t.Errorf("below %s: %q, want %q", lines[i].key, got, want)
 		}
 	}
+}
+
+// draftedThread is a mail and, in the server's Drafts folder, a reply to it
+// that no flag calls a draft, with the conversation's other mail in Trash.
+func draftedThread(t *testing.T, h *harness, acc core.Account) {
+	t.Helper()
+	if err := h.env.IMAP(acc.ID).User.Create("Drafts", nil); err != nil {
+		t.Fatal(err)
+	}
+	for i, folder := range []string{"INBOX", "Trash", "Drafts"} {
+		raw := fmt.Sprintf("Message-ID: <m%d@example.com>\r\nFrom: bob@example.com\r\nTo: %s\r\nSubject: Plan\r\nDate: Mon, 0%d Jun 2026 10:00:00 +0000\r\n", i, acc.Email, i+1)
+		if i > 0 {
+			raw += "In-Reply-To: <m0@example.com>\r\nReferences: <m0@example.com>\r\n"
+		}
+		h.put(acc, folder, []byte(raw+fmt.Sprintf("\r\nbody number %d\r\n", i)))
+	}
+	h.syncNow(acc)
+}
+
+// From the Trash folder too, Discard moves the draft, and only it, to Trash.
+func TestDiscardServerDraftFromTrash(t *testing.T) {
+	h, accs := mailHarness(t, nil, "alice@example.com")
+	acc := accs[0]
+	draftedThread(t, h, acc)
+	h.waitMail("the thread", func() bool { return len(h.items()) == 1 })
+	trash := h.app.mail.roleFolder(acc.ID, "trash")
+	if trash.ID == 0 {
+		t.Fatal("no Trash folder")
+	}
+	h.app.navigate(Route{Page: PageMail, View: core.View{FolderID: trash.ID}})
+	h.waitMail("Trash", func() bool { return h.app.mail.currentFolderRole() == "trash" && len(h.items()) == 1 })
+	h.click("Plan")
+	h.waitMail("the draft", func() bool { return h.tt.HasText(i18n.T("reader.edit_draft")) })
+	h.click(i18n.T("reader.draft.discard"))
+	h.waitMail("the draft in Trash", func() bool {
+		return h.mailboxCount(acc, "Drafts") == 0 && h.mailboxCount(acc, "Trash") == 2 && h.mailboxCount(acc, "INBOX") == 1
+	})
+	if h.app.mail.purgeAsk {
+		t.Fatal("discarding a draft asks to delete mail for good")
+	}
+}
+
+// A draft no flag calls one does not stay behind as mail once discarded.
+func TestDiscardUnflaggedServerDraft(t *testing.T) {
+	h, accs := mailHarness(t, nil, "alice@example.com")
+	draftedThread(t, h, accs[0])
+	h.waitMail("the thread", func() bool { return len(h.items()) == 1 })
+	h.click("Plan")
+	h.waitMail("the draft", func() bool { return h.tt.HasText(i18n.T("reader.edit_draft")) })
+	n := len(h.app.mail.reader.msgs)
+	h.click(i18n.T("reader.draft.discard"))
+	h.waitMail("the draft gone", func() bool { return len(h.app.mail.reader.msgs) == n-1 })
+}
+
+// With conversations off, every marked row shows the thread's drafts: own
+// ones whichever message they answer, and those on the server.
+func TestDraftsShowInSingleMessage(t *testing.T) {
+	h, accs := mailHarness(t, nil, "alice@example.com")
+	acc, bg := accs[0], context.Background()
+	st, err := h.env.Svc.GetSettings(bg)
+	if err == nil {
+		st.ThreadView = false
+		_, err = h.env.Svc.SetSettings(bg, st)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	draftedThread(t, h, acc)
+	h.put(acc, "INBOX", []byte("Message-ID: <m9@example.com>\r\nFrom: bob@example.com\r\nTo: alice@example.com\r\nSubject: Re: Plan\r\nIn-Reply-To: <m0@example.com>\r\nReferences: <m0@example.com>\r\nDate: Tue, 09 Jun 2026 10:00:00 +0000\r\n\r\nthe newer mail\r\n"))
+	h.syncNow(acc)
+	h.waitMail("both rows", func() bool { return len(h.items()) == 2 })
+	older := h.items()[1].Msg.ID
+	if _, err := h.env.Svc.NewDraft(bg, acc.ID, "reply", older); err != nil {
+		t.Fatal(err)
+	}
+	h.click("Re: Plan")
+	h.waitMail("both drafts beside the newer mail", func() bool {
+		r := h.app.mail.reader
+		return len(r.msgs) == 1 && r.msgs[0].ID != older && len(r.ownDrafts) == 2
+	})
 }

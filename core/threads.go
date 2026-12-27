@@ -3,6 +3,7 @@ package core
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -336,6 +337,9 @@ func (s *Service) GetThread(ctx context.Context, id int64) (Thread, error) {
 	}
 	for _, r := range ds.Values {
 		d, err := s.GetDraft(ctx, store.Int(r[0]))
+		if errors.Is(err, errDraftNotFound) {
+			continue // deleted since the query: an empty one whose window closed
+		}
 		if err != nil {
 			return Thread{}, err
 		}

@@ -426,12 +426,13 @@ func (r *reader) load(k [2]int64) {
 			r.setDeadline(*opened.Deadline) // the band in the thread's first layout, not after its paint
 		}
 		r.threadIDs, r.labels, r.thread, r.programReply = nil, labels[k[0]], th, newProgramReply(th.Drafts)
-		r.ownDrafts = newOwnDrafts(th.OwnDrafts, k[1])
+		r.ownDrafts = newOwnDrafts(th.OwnDrafts)
 		for _, m := range th.Messages {
 			r.threadIDs = append(r.threadIDs, m.ID)
 		}
 		msgs := th.Messages
-		if k[1] != 0 {
+		if k[1] != 0 { // shown alone, but its row is marked for the whole thread's drafts
+			r.ownDrafts = r.withServerDrafts(r.ownDrafts, msgs, k[1])
 			msgs = slices.DeleteFunc(slices.Clone(msgs), func(m core.MessageSummary) bool { return m.ID != k[1] })
 		} else if a.mail.currentFolderRole() != "trash" {
 			if left := slices.DeleteFunc(slices.Clone(msgs), r.p.discardedDraft); len(left) > 0 {

@@ -126,8 +126,9 @@ func (s *Service) serverDraftAccounts(ctx context.Context, draftID int64) []int6
 // FlushServerDraft stores the draft on its account's server at the account's
 // next sync round, without waiting for ServerDraftIdle: its compose window
 // closed. It does nothing for an account that keeps drafts local, or when
-// the server already has this revision.
+// the server already has this revision, but tell the interface what was typed.
 func (s *Service) FlushServerDraft(ctx context.Context, draftID int64) error {
+	s.bus.Publish(events.Event{Type: events.DraftsChanged}) // autosaves tell nobody: what shows the draft reads it now
 	rows, err := s.db.Query(ctx, `SELECT d.account_id FROM drafts d JOIN accounts a ON a.id = d.account_id WHERE d.id = ? AND a.server_drafts = 1
 		AND d.revision > `+copiedRevision, draftID)
 	if err != nil || len(rows.Values) == 0 {

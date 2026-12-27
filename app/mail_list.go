@@ -222,6 +222,7 @@ type mailPage struct {
 	rowsDue     bool // a refresh whose counts wait: a view's rows are read without the views
 	missed      bool // a refresh came while another page showed: the next switch here reads everything
 
+	discarded  map[int64]bool                                                                                  // server drafts moved to Trash here: not every server flags a draft as one
 	exec       func(ctx context.Context, op string, ids []int64, from, folder int64) (core.ArchiveUndo, error) // write; tests wrap it
 	fetched    func()                                                                                          // tests: runs off the UI thread once a reload has read the list
 	avatars    map[string]*listAvatar                                                                          // cached sender avatars for list rows, by normalized address
