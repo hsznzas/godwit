@@ -548,6 +548,7 @@ func (a *App) view() {
 	live.Show(func() bool { return m.unsubDlg }, m.unsubscribeDialog)
 	live.Show(func() bool { return r.egressDlg }, r.egressDialog)
 	live.Show(r.unsubAsked, r.unsubscribeDialog)
+	live.Show(func() bool { return r.discardDlg }, r.discardDialog)
 	r.attachmentConflictDialog()
 	a.mcpSendDialog()
 	a.cleanupDialog()

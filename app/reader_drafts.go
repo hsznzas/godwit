@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -71,6 +72,40 @@ func editDraftButton(edit func()) {
 	kit.Button(i18n.T("reader.edit_draft"), kit.ButtonOpts{Variant: kit.Outline, Size: kit.SizeXs}).Style(s.NoShrink(true)).OnClick(live.H(edit))
 }
 
+func discardDraftButton(discard func()) ui.Element {
+	return kit.IconButton("trash-2", i18n.T("reader.draft.discard"), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeXs}).Style(s.NoShrink(true)).OnClick(live.H(discard))
+}
+
+// askDiscard asks before draft id, kept nowhere but here, is deleted for good.
+func (r *reader) askDiscard(id int64) { r.discardAsk, r.discardDlg = id, true }
+
+func (r *reader) discardDialog() {
+	id := r.discardAsk
+	kit.Dialog(live.Sig(&r.discardDlg), i18n.T("reader.draft.discard.title"),
+		kit.DialogOpts{Size: kit.DialogSm, Alert: true, Desc: i18n.T("reader.draft.discard.desc"), Close: i18n.T("common.close")}, nil, func() {
+			kit.Button(i18n.T("common.cancel"), kit.ButtonOpts{Variant: kit.Outline}).OnClick(live.H(func() { r.discardDlg = false }))
+			kit.Button(i18n.T("outbox.discard"), kit.ButtonOpts{Variant: kit.Ghost, Tone: kit.ToneDanger}).OnClick(live.H(func() {
+				r.discardDlg = false
+				r.p.deleteDraft(id)
+			}))
+		})
+}
+
+// discardServerDraft moves m, a draft in the server's Drafts folder, to Trash,
+// where it can be taken back: no need to ask.
+func (p *mailPage) discardServerDraft(m core.MessageSummary) {
+	p.batchScoped("delete", []mailItem{messageItem(m)}, true)
+}
+
+// discardedDraft reports whether m is a draft thrown in Trash. Its
+// conversation leaves it out: there it would look like mail that was sent.
+func (p *mailPage) discardedDraft(m core.MessageSummary) bool {
+	return slices.Contains(m.Flags, `\Draft`) && len(m.FolderIDs) > 0 && !slices.ContainsFunc(m.FolderIDs, func(id int64) bool {
+		f, ok := p.folder(id)
+		return !ok || f.Role != "trash"
+	})
+}
+
 // ownDraftCards are the user's own drafts after the thread's messages, where
 // the reply will come. A click opens one in its compose window.
 func (r *reader) ownDraftCards() {
@@ -91,11 +126,12 @@ func (r *reader) ownDraftCard(d ownDraft) {
 		paperButton(open).Style(s.AlignSelf(s.Stretch), s.Height(th.Space(11)), s.Gap(th.Space(2.5)), s.Padding(0, th.Space(3)), draftEdge(t)).
 			ContextMenu(func(m *ui.Menu) {
 				m.Item(i18n.T("reader.edit_draft")).OnClick(live.H(open))
-				m.Item(i18n.T("mail.draft.delete")).OnClick(live.H(func() { r.p.deleteDraft(d.id) }))
+				m.Item(i18n.T("reader.draft.discard")).OnClick(live.H(func() { r.askDiscard(d.id) }))
 			}).Children(func() {
 			draftBadge()
 			ui.Text(d.preview).Style(s.TextColor(t.Muted), s.SingleLine(true), s.Grow(1), s.Shrink(1))
 			editDraftButton(open)
+			discardDraftButton(func() { r.askDiscard(d.id) })
 			kit.Text(listTime(r.p.a.clock.Now(), d.at), t.Text.Xs).Style(s.TextColor(t.Muted), s.NoShrink(true))
 		})
 	})
@@ -128,5 +164,6 @@ func (r *reader) programReplyRow() {
 		kit.Text(i18n.Tf("reader.program_reply", pr.preview), t.Text.Sm).Style(s.SingleLine(true)).Style(s.Grow(1)).Style(s.Shrink(1))
 		kit.Button(i18n.T("reader.program_reply_open"), kit.ButtonOpts{Variant: kit.Outline, Size: kit.SizeSm, Tone: kit.ToneInfo}).Style(s.NoShrink(true)).
 			OnClick(func() { defer live.Bump(); r.p.a.OpenDraft(pr.id) })
+		discardDraftButton(func() { r.askDiscard(pr.id) })
 	})
 }

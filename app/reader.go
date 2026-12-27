@@ -138,6 +138,8 @@ type session struct {
 	egressDlg      bool               // its dialog shows
 	unsubAsk       int64              // the message whose one-click unsubscribe waits to be confirmed
 	unsubDlg       bool               // its dialog shows
+	discardAsk     int64              // the draft whose discard waits to be confirmed
+	discardDlg     bool               // its dialog shows
 	attConflict    attConflictAsk     // batch attachment save waiting on same-name conflict choice
 	attConflictDlg bool               // its dialog shows
 	detailsOpen    bool               // the recipients' details popover shows
@@ -431,6 +433,10 @@ func (r *reader) load(k [2]int64) {
 		msgs := th.Messages
 		if k[1] != 0 {
 			msgs = slices.DeleteFunc(slices.Clone(msgs), func(m core.MessageSummary) bool { return m.ID != k[1] })
+		} else if a.mail.currentFolderRole() != "trash" {
+			if left := slices.DeleteFunc(slices.Clone(msgs), r.p.discardedDraft); len(left) > 0 {
+				msgs = left
+			}
 		}
 		type prevState struct {
 			folder int64
@@ -2170,8 +2176,12 @@ func (r *reader) renderMessages() {
 			type shown struct {
 				p       piece
 				history int
+				draft   bool // it looks one, open or folded
 			}
-			live.On(func() shown { p, history, _ := at(); return shown{p, history} }, func(s shown) {
+			live.On(func() shown {
+				p, history, _ := at()
+				return shown{p, history, !p.history && p.id != 0 && p.i < len(r.msgs) && r.inServerDrafts(r.msgs[p.i])}
+			}, func(s shown) {
 				p := s.p
 				if p.id == 0 && !p.history || p.i >= len(r.msgs) {
 					return // gone: the part leaves
@@ -2371,6 +2381,7 @@ func (r *reader) foldedRow(m core.MessageSummary) {
 			}
 			if draft {
 				editDraftButton(func() { r.p.a.openServerDraft(m.ID) })
+				discardDraftButton(func() { r.p.discardServerDraft(m) })
 			}
 			kit.Text(listTime(r.p.a.clock.Now(), m.SentAt), t.Text.Xs).Style(style.TextColor(t.Muted)).Style(style.NoShrink(true))
 			foldArrow(0)
@@ -2811,6 +2822,7 @@ func (r *reader) senderRow(m core.MessageSummary) {
 		if r.inServerDrafts(m) {
 			kit.Button(i18n.T("reader.edit_draft"), kit.ButtonOpts{Variant: kit.Outline, Size: kit.SizeSm, Icon: "square-pen"}).
 				Style(style.NoShrink(true), style.AlignSelf(style.Start)).OnClick(func() { defer live.Bump(); r.p.a.openServerDraft(m.ID) })
+			discardDraftButton(func() { r.p.discardServerDraft(m) }).Style(style.AlignSelf(style.Start), style.Margin(th.Space(1), 0, 0, 0))
 		}
 		// on the name's line: its middle, a smaller text's and the chevron's
 		kit.Text(live.F(func() string { return senderDate(r.p.a.clock.Now(), r.now(m).SentAt) }), t.Text.Xs).Style(style.TextColor(t.Muted)).Style(style.NoShrink(true)).Style(style.AlignSelf(style.Start)).Style(style.Margin(th.Space(1.5), 0, 0, 0))

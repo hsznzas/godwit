@@ -1,10 +1,13 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
+	"github.com/emersion/go-imap/v2"
 	"github.com/godwit-email/godwit/core"
 	"github.com/godwit-email/godwit/core/coretest"
 	"github.com/godwit-email/godwit/internal/i18n"
@@ -37,9 +40,14 @@ func TestOwnDraftShowsInItsThread(t *testing.T) {
 	h.waitMail("the draft's card", func() bool { return h.tt.HasText(i18n.T("reader.edit_draft")) })
 	h.click(i18n.T("reader.edit_draft"))
 	h.until("its compose window", func() bool { return h.opens(d.ID) == 1 })
-	if err := h.env.Svc.DeleteDraft(bg, d.ID); err != nil {
-		t.Fatal(err)
+	h.click(i18n.T("reader.draft.discard"))
+	h.see(i18n.T("reader.draft.discard.title"))
+	h.click(i18n.T("common.cancel"))
+	if _, err := h.env.Svc.GetDraft(bg, d.ID); err != nil {
+		t.Fatalf("cancelled, the draft is gone: %v", err)
 	}
+	h.click(i18n.T("reader.draft.discard"))
+	h.click(i18n.T("outbox.discard"))
 	h.waitMail("the card gone", func() bool { return !h.tt.HasText(i18n.T("reader.edit_draft")) })
 }
 
@@ -60,11 +68,13 @@ func TestServerDraftStaysInSight(t *testing.T) {
 	}
 	const bob = "bob@example.com"
 	for n := 1; n <= 9; n++ {
+		folder, raw, o := "INBOX", reply(n, bob, acc.Email), imap.AppendOptions{Time: time.Date(2026, 6, n, 10, 0, 0, 0, time.UTC)}
 		if n == 3 {
-			h.put(acc, "Drafts", reply(n, acc.Email, bob))
-			continue
+			folder, raw, o.Flags = "Drafts", reply(n, acc.Email, bob), []imap.Flag{imap.FlagDraft, imap.FlagSeen}
 		}
-		h.put(acc, "INBOX", reply(n, bob, acc.Email))
+		if _, err := h.env.IMAP(acc.ID).User.Append(folder, bytes.NewReader(raw), &o); err != nil {
+			t.Fatal(err)
+		}
 	}
 	h.syncNow(acc)
 	h.waitMail("the thread", func() bool { return len(h.items()) == 1 && h.items()[0].Count == 9 })
@@ -74,6 +84,19 @@ func TestServerDraftStaysInSight(t *testing.T) {
 		h.tt.Frame()
 		return h.tt.HasText("body number 3") && h.tt.HasText(i18n.T("reader.edit_draft")) && !h.tt.HasText("body number 2")
 	})
+	h.click(i18n.T("reader.draft.discard"))
+	h.waitMail("the draft in Trash, the rest left", func() bool {
+		return !h.tt.HasText(i18n.T("reader.edit_draft")) && len(h.app.mail.reader.msgs) == 8 && h.mailboxCount(acc, "Drafts") == 0 && h.mailboxCount(acc, "Trash") == 1
+	})
+}
+
+func (h *harness) mailboxCount(acc core.Account, folder string) int {
+	h.t.Helper()
+	d, err := h.env.IMAP(acc.ID).User.Status(folder, &imap.StatusOptions{NumMessages: true})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return int(*d.NumMessages)
 }
 
 // Rows are a hairline apart; the last before a heading or the end has none below.

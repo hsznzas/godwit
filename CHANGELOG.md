@@ -6,6 +6,7 @@
 ### Bug Fixes
 
 * **drafts:** a conversation marked as having a draft now shows it: your own unsent reply is a card with a dashed edge and an Edit draft button, a draft saved on the server is marked the same way and no longer folds away among earlier emails, and a Draft badge under the subject scrolls to it
+* **drafts:** every draft card, and a reply an AI tool wrote, has a Discard button; a draft saved on the server goes to Trash
 * **list:** a thin line between emails
 
 ## 1.50.0 (2026-12-27)

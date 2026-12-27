@@ -100,6 +100,10 @@ func (p *mailPage) draftsView() {
 									defer live.Bump()
 									p.a.openServerDraft(m.ID)
 								})
+								menu.Item(i18n.T("reader.draft.discard")).OnClick(func() {
+									defer live.Bump()
+									p.discardServerDraft(m)
+								})
 							})
 							row.Children(func() {
 								p.serverDraftRow(m)
