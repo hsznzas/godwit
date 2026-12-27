@@ -3,11 +3,13 @@
 This is a modified copy of [Godwit](https://github.com/godwit-email/godwit)
 (Apache-2.0), starting from version 1.49.0. It is not an official Godwit release.
 
-- `mygo.config.ts`: the official update feed is removed, so an official update
-  cannot replace this copy.
+- Updates come from this copy's own GitHub releases, signed with its own key, so
+  an official update cannot replace it. One click in the sidebar installs one and
+  relaunches. See `docs/adr/0074-updates-from-this-copy.md`.
 - `.github/workflows/`: the original project's workflows (publishing, store,
   website, CI) are kept in `.github/upstream-workflows/`, where they do not run.
-  `build.yml` builds the Mac and Windows apps instead.
+  `build.yml` builds the Mac and Windows apps instead, and
+  `scripts/release.sh` makes a release.
 - Account sync: every account and its sign-in can be kept, encrypted, in one
   account's own mailbox, so another device gets them with a recovery code. Off
   by default. See `docs/adr/0072-account-sync-in-the-main-mailbox.md`.
@@ -22,3 +24,7 @@ This is a modified copy of [Godwit](https://github.com/godwit-email/godwit)
 - Mail Google signs for a company's Workspace that has no DKIM key of its own is
   not called fraud, and the user can trust a sender or a whole domain for all
   its mail (`docs/sender-security.md`).
+- A Calendar tab reads the calendars of Gmail and Outlook accounts, all together or
+  one account's, and never changes them. See `docs/adr/0073-calendars.md`.
+- Labels on list rows are icons beside the account's name; a conversation with a
+  draft has an orange mark, and New Drafts filters the inbox by it.

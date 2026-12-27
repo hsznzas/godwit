@@ -7,7 +7,7 @@
 <p align="center">An open-source, AI-native email client you can extend.<br>AI helps with your mail. Your mail stays yours.</p>
 
 <p align="center">
-  <a href="https://godwit.email/#download">Download</a> ·
+  <a href="https://github.com/hsznzas/godwit/releases/latest">Download</a> ·
   <a href="https://godwit.email">Website</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
@@ -36,33 +36,13 @@ The name comes from the bar-tailed godwit, which holds the record for the longes
   - **Native plugins**: a shared library behind a small C ABI ([`sdk/native/godwit_plugin.h`](sdk/native/godwit_plugin.h)), for what a sandbox cannot do. It runs with all of Godwit's rights, so Godwit shows the risk and asks you to allow that exact file; a changed file needs your permission again.
   - **MCP servers**: give Wit external tools. Each server is approved once, and each write call every time.
 - **For other agents**: `godwit mcp` is an MCP server that lets Claude, Claude Code, Codex, Cursor and any other MCP app read your mail and create drafts. Sending through MCP is your setting: by default each send waits for you to confirm it, and you can turn it off or let it send directly. Turn on the Local API under **Settings › Intelligence › AI apps** and copy the client configuration from there.
-- **Updates itself** from dl.godwit.email (the Microsoft Store version is updated by the Store).
+- **Updates in one click** from this copy's [releases](https://github.com/hsznzas/godwit/releases), on Macs with Apple silicon.
 
 ## Install
 
-Download the latest build from [godwit.email](https://godwit.email/#download):
+For a Mac with Apple silicon, download the `.dmg` from this copy's [latest release](https://github.com/hsznzas/godwit/releases/latest) and drag Godwit to Applications. It is not notarized, so macOS asks once, under **System Settings › Privacy & Security**, whether to open it. Later versions install from the app itself: click **Update Now** in the sidebar.
 
-- **macOS**: the `.dmg`, or with [Homebrew](https://brew.sh):
-
-  ```sh
-  brew install godwit-email/tap/godwit
-  ```
-- **Windows**: the installer, which installs for the current user without admin rights, or [Godwit on the Microsoft Store](https://apps.microsoft.com/detail/9NS3Q2CGWD12), which the Store updates.
-- **Linux**: the `.deb`, or install for the current user (no root) with:
-
-  ```sh
-  curl -fsSL https://dl.godwit.email/install.sh | sh
-  ```
-
-### Verify a download
-
-Every release is built from its tag by [release.yml](.github/workflows/release.yml), which signs [build provenance](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds) for each file it uploads. Check that a download was built here, and from which commit, with the [GitHub CLI](https://cli.github.com):
-
-```sh
-gh attestation verify godwit-1.30.0-arm64.dmg --repo godwit-email/godwit
-```
-
-For the Microsoft Store version, verify `Godwit.exe` in its install folder (`Get-AppxPackage BaranWang.Godwit` shows where). The app also records its commit: `go version -m` on the executable prints it as `vcs.revision`.
+The [official Godwit](https://godwit.email/#download) has builds for Windows and Linux; they do not have this copy's changes.
 
 ## Command line
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.50.0 (2026-12-27)
+
+
+### Features
+
+* **update:** a newer version shows in the sidebar, and one click installs it and reopens Godwit
+* **calendar:** a Calendar tab with the events of every Gmail and Outlook account, or of one
+* **list:** labels are small icons under the sender, and open to their names on hover
+* **drafts:** an orange mark on a conversation with a draft, and a New Drafts filter for the past month
+
 ## [1.49.0](https://github.com/godwit-email/godwit/compare/v1.48.0...v1.49.0) (2026-12-22)
 
 

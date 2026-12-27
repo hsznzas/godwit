@@ -427,6 +427,25 @@ func TestShots(t *testing.T) {
 		s.drain()
 		shot(s.harness, "Calendar")
 	})
+	t.Run("DraftMark", func(t *testing.T) {
+		s := shotMail(t, noAuto)
+		d, err := s.env.Svc.NewDraft(context.Background(), s.you.ID, "reply", s.idOf("proposal"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d.HTML = "<p>November works.</p>"
+		if _, err = s.env.Svc.SaveDraft(context.Background(), d); err != nil {
+			t.Fatal(err)
+		}
+		s.settle()
+		s.post(func() { s.app.update.version = "1.51.0" })
+		s.drain()
+		shot(s.harness, "DraftMark")
+		s.post(func() { s.app.update.step, s.app.update.percent = updateInstalling, 42 })
+		s.click("新草稿")
+		s.settle()
+		shot(s.harness, "NewDrafts")
+	})
 	t.Run("Main", func(t *testing.T) {
 		s := shotDesignMail(t, noQuick)
 		openLena(s)
