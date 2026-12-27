@@ -616,18 +616,35 @@ func (p *platform) LatestVersion(ctx context.Context) (string, error) {
 	return u.Version, nil
 }
 
-// syncUpdateChecks makes the updater's automatic checks (its updater.json)
-// follow Settings.UpdateChecks, at start and on every change: the setting
-// is the one place they are chosen. The Store's package has no updater.
-var syncUpdateChecks = func(on bool) {
-	if !packaged() && updater.AutomaticChecks() != on {
-		updater.SetAutomaticChecks(on)
+// quietUpdater turns the updater's own background checks off: the app checks
+// (App.watchLatest, by Settings.UpdateChecks), so that one card offers a
+// version, not a window over it too. The Store's package has no updater.
+var quietUpdater = func() {
+	if !packaged() && updater.AutomaticChecks() {
+		updater.SetAutomaticChecks(false)
 	}
 }
 
-func (p *platform) UpdatesInstallThemselves() bool {
+func (*platform) InstallsUpdates() bool { return !packaged() }
+
+func (*platform) UpdatesInstallThemselves() bool {
 	return !packaged() && updater.AutomaticDownloads() // the Store's package: the Store's page installs it
 }
+
+// InstallUpdate checks again, for the version published last, and installs
+// it: mygo refuses an archive the key in this build did not sign.
+func (p *platform) InstallUpdate(ctx context.Context, progress func(done, total int64)) error {
+	u, err := mygo.Updater.Check(ctx)
+	if err != nil {
+		return err
+	}
+	if u == nil {
+		return errors.New("the update feed has no newer version any more")
+	}
+	return u.Install(ctx, progress)
+}
+
+func (*platform) Relaunch() { mygo.App.Relaunch() }
 
 // loadAfterSetup readies an embedded page before it loads: setup
 // (lockPage, its role, its binding) runs first, then load; when load
@@ -690,7 +707,6 @@ func (p *platform) SettingsChanged(st core.Settings) {
 	if p.idleBody != nil {
 		setPanelBackground(p.idleBody.shell, panel)
 	}
-	syncUpdateChecks(st.UpdateChecks)
 	if p.reader != nil {
 		p.reader.SettingsChanged(st)
 	}

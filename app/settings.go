@@ -33,6 +33,8 @@ var Version = "dev"
 const (
 	siteURL = "https://godwit.email"
 	repoURL = "https://github.com/godwit-email/godwit"
+	// releasesURL lists this copy's own releases, which its updates come from.
+	releasesURL = "https://github.com/hsznzas/godwit/releases"
 )
 
 var logo = ui.MustParseSVG(assets.Logo)
@@ -1108,15 +1110,7 @@ func (p *settingsPage) aboutView() {
 			kit.Text("Godwit", t.Text.Xl).Style(style.FontWeight(600))
 			ui.Text(i18n.Tf("settings.about.version", Version+" ("+runtime.GOOS+"/"+runtime.GOARCH+")")).Style(style.TextColor(t.Muted)).Selectable()
 		})
-		// Either opens the updater's window (the Store's page): up to date, or the newer version to install.
-		label, v := i18n.T("settings.about.updates.check"), kit.Outline
-		if a.latest != "" {
-			label, v = i18n.Tf("settings.about.upgrade", a.latest), kit.Default
-		}
-		kit.Button(label, kit.ButtonOpts{Variant: v, Size: kit.SizeSm}).Style(style.Margin(th.Space(1), 0, 0, 0)).OnClick(func() {
-			defer live.Bump()
-			a.plat.CheckForUpdates()
-		})
+		a.updateButton().Style(style.Margin(th.Space(1), 0, 0, 0))
 	})
 	// value is a row's muted value on the right, a button with icon after it.
 	value := func(text, icon string, onClick func()) {
@@ -1143,7 +1137,7 @@ func (p *settingsPage) aboutView() {
 	}}
 	for _, l := range []struct{ key, value, url string }{
 		{"settings.about.site", "godwit.email", siteURL},
-		{"settings.about.changelog", "GitHub Releases", repoURL + "/releases"},
+		{"settings.about.changelog", "GitHub Releases", releasesURL},
 		{"settings.about.feedback", "GitHub Issues", repoURL + "/issues/new/choose"}, // the forms, not the list
 	} {
 		rows = append(rows, func() {

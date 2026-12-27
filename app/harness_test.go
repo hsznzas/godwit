@@ -503,10 +503,12 @@ type fakePlatform struct {
 	mu           sync.Mutex
 	calls        []string
 	notes        []Notification
-	noCodeBanner bool   // the mail notifier's sink has no sign-in code banner
-	latest       string // LatestVersion's answer
-	autoUpdates  bool   // UpdatesInstallThemselves' answer
-	gh           bool   // the GitHub CLI is signed in
+	noCodeBanner bool       // the mail notifier's sink has no sign-in code banner
+	latest       string     // LatestVersion's answer
+	store        bool       // the Store's package: it installs no update itself
+	updateGate   chan error // InstallUpdate waits for its result here; nil: it succeeds
+	autoUpdates  bool       // UpdatesInstallThemselves' answer
+	gh           bool       // the GitHub CLI is signed in
 	starred      bool
 	login        bool     // SetOpenAtLogin's last request
 	loginOff     bool     // the user turned the login item off in the system
@@ -809,6 +811,21 @@ func (p *fakePlatform) LatestVersion(context.Context) (string, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.latest, nil
+}
+func (p *fakePlatform) InstallsUpdates() bool { return !p.store }
+func (p *fakePlatform) Relaunch()             { p.record("Relaunch") }
+func (p *fakePlatform) InstallUpdate(ctx context.Context, progress func(done, total int64)) error {
+	p.record("InstallUpdate")
+	progress(1, 2)
+	if p.updateGate != nil {
+		select {
+		case err := <-p.updateGate:
+			return err
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	return nil
 }
 func (p *fakePlatform) UpdatesInstallThemselves() bool {
 	p.mu.Lock()

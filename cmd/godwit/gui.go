@@ -109,7 +109,7 @@ func gui(ctx context.Context, dataDir, open string) int {
 	log.SetOutput(bestEffort{os.Stderr})
 	mygo.App.SetName("Godwit")
 	if !packaged() { // the Microsoft Store updates the MSIX
-		mygo.Use(updater.Plugin) // checks GitHub releases daily; a no-op in dev builds
+		mygo.Use(updater.New(updater.Options{DisableAutomaticChecks: true})) // Check for Updates' window; the app checks by itself (App.watchLatest)
 	}
 	if singleInstance(dataDir) && !mygo.App.RequestSingleInstanceLock() {
 		return 0 // the first Godwit shows its window
@@ -374,8 +374,8 @@ func gui(ctx context.Context, dataDir, open string) int {
 						uiLang = st.UILanguage
 						// Before the window opens: its material and controls follow this, not the system's.
 						mygo.Theme.SetSource(mygo.ThemeSource(st.Theme))
-						syncUpdateChecks(st.UpdateChecks)
 					}
+					quietUpdater()
 					setLanguage := func(tag string) {
 						if os.Getenv("MYGO_LOCALE") == "" {
 							mygo.App.SetLocale(uiLocale(tag, lang))
@@ -403,6 +403,9 @@ func gui(ctx context.Context, dataDir, open string) int {
 					a = app.New(app.Deps{Svc: client, Platform: plat, Settings: st, Post: func(f func()) { win.Update(f) },
 						SystemLanguage: lang, SetLanguage: setLanguage, Quit: mygo.App.Quit, ExternalAlways: !client.RPC().Hello().UIStarted,
 						Vibrancy: opts.Vibrancy != mygo.VibrancyNone, Dev: mygo.IsDev()})
+					if !packaged() {
+						updater.OnInstalled(func() { a.UpdateInstalled(updater.AvailableVersion()) })
+					}
 					var composeMu sync.Mutex
 					reportCompose := func() error { // the backend's 直接发送 leaves these drafts alone
 						composeMu.Lock()

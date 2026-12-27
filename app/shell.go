@@ -1269,42 +1269,6 @@ func minuteTick() *ui.Signal[int] {
 	return n
 }
 
-// updateCard offers the newer version the update feed has, above Settings:
-// 重启以更新 when it installed itself, else 有新版本. Either opens the
-// updater's window (the Store's page), which relaunches or installs.
-func (a *App) updateCard() {
-	c := ui.Current()
-	t, th := theme.Of(), ui.Untrack(c.Theme)
-	type update struct {
-		version  string
-		installs bool
-	}
-	live.On(func() update { return update{a.latest, a.latestInstalls} }, func(u update) {
-		if u.version == "" {
-			return
-		}
-		title := i18n.T("shell.update.available")
-		if u.installs {
-			title = i18n.T("shell.update.relaunch")
-		}
-		ver := "v" + u.version
-		// In the dark, Background is darker than the window material: a step
-		// lighter and a stronger edge, as a shadow would not show.
-		b := kit.Pressable(kit.PressableOpts{Bare: true, OnClick: a.plat.CheckForUpdates}).Label(title+" "+ver).Group().
-			Style(s.Padding(th.Space(2.5), th.Space(3)), s.Gap(th.Space(2)), s.Margin(0, 0, th.Space(1.5), 0), s.Radius(t.Radius.Xl), s.BorderWidth(theme.Hairline),
-				s.BorderColor(s.LightDark(theme.Light().Border, theme.Dark().Input)), s.Background(s.LightDark(theme.Light().Background, theme.Dark().HoverTint)))
-		kit.Elevate(b, theme.ShadowSm)
-		b.Children(func() {
-			ui.Icon(logo).Style(s.Width(theme.IconXl), s.Height(theme.IconXl), s.TextColor(t.Foreground)).Role(ui.RoleNone)
-			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0)).Children(func() {
-				ui.Text(title).Style(s.FontWeight(500), s.SingleLine(true)).Role(ui.RoleNone)
-				kit.Text(ver, t.Text.Xs).Style(s.TextColor(t.Muted)).Role(ui.RoleNone)
-			})
-			ui.Icon(icons.Get("arrow-right")).Style(s.Width(theme.Icon), s.Height(theme.Icon), s.TextColor(t.Muted), s.GroupHover(s.TextColor(t.Foreground)))
-		})
-	})
-}
-
 // switchPage reports whether p is one of pageSwitch's.
 func switchPage(p Page) bool {
 	return p == PageMail || p == PageWit || p == PageContacts || p == PageCalendar

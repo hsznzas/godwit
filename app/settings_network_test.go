@@ -59,12 +59,12 @@ func TestSettingsUpdateChecksOff(t *testing.T) {
 	h.app.changeSettings(st)
 	h.openSettings("about")
 	h.seeExactly(i18n.T("settings.about.updates.check"))
-	if h.app.latest != "" {
-		t.Fatalf("asked the update feed with checks off: %q", h.app.latest)
+	if h.app.update.version != "" {
+		t.Fatalf("asked the update feed with checks off: %q", h.app.update.version)
 	}
 	st.UpdateChecks = true
 	h.app.changeSettings(st)
-	h.until("the newer version shows", func() bool { return h.app.latest == "9.0.0" })
+	h.until("the newer version shows", func() bool { return h.app.update.version == "9.0.0" })
 }
 
 // Directory updates off, opening 插件 fetches nothing; the directory offers

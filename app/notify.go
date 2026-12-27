@@ -39,6 +39,10 @@ func (a *App) openNotification(id string, suppressAutoSummary bool) {
 		a.loadMCPSends()
 		return
 	}
+	if id == updateNote { // the sidebar's card shows over any page
+		a.plat.ShowWindow()
+		return
+	}
 	if list, ok := core.ParseOpenTarget(id, core.OpenCleanupPrefix); ok { // its window shows over the page, which stays
 		a.openCleanup(list)
 		return

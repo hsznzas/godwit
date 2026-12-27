@@ -17,6 +17,9 @@ import (
 // toPreBackendSchema rewrites a synced database as the schema before protocol
 // backends (ADR 0037) held it: what the migration upgrades.
 var toPreBackendSchema = []string{
+	`DROP TABLE calendar_events`,
+	`DROP TABLE calendars`,
+	`DROP TABLE calendar_links`,
 	`CREATE TABLE ml_old (
 		message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
 		folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,

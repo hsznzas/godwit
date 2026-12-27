@@ -102,8 +102,18 @@ type Platform interface {
 	// Store's package) for a version newer than this one, without a
 	// window: "" when up to date. Blocks: call off the UI thread.
 	LatestVersion(ctx context.Context) (string, error)
-	// UpdatesInstallThemselves says whether a newer version installs without
-	// asking (the updater's automatic downloads): it waits for a relaunch.
+	// InstallsUpdates says whether InstallUpdate works here: not for the
+	// Store's package, which CheckForUpdates leads to.
+	InstallsUpdates() bool
+	// InstallUpdate downloads the version LatestVersion found, checks its
+	// signature and puts it in the app's place, to run after Relaunch or at
+	// the next launch; progress hears the bytes so far. Blocks.
+	InstallUpdate(ctx context.Context, progress func(done, total int64)) error
+	// Relaunch quits as the menu does, compose windows first, and starts
+	// Godwit again. UI thread only.
+	Relaunch()
+	// UpdatesInstallThemselves says whether the user chose, in the updater's
+	// window, to have newer versions installed without asking.
 	// It may read a file: call off the UI thread.
 	UpdatesInstallThemselves() bool
 	// RepoStarred asks the GitHub CLI whether the user starred Godwit's
@@ -294,8 +304,7 @@ type App struct {
 	slide                        func() float32 // how much of the sidebar shows as it folds and opens (slideWidth)
 	listW                        float32        // the mail list's width as dragged; 0 until the mail page shows
 	sidebarSave                  func()         // stops the pending save of a dragged width
-	latest                       string         // a newer version the update feed offers (watchLatest); "" none
-	latestInstalls               bool           // it installs itself and waits for a relaunch
+	update                       updateState    // a newer version the update feed offers (watchLatest)
 
 	dirty             []events.Event // events since the last refresh
 	refreshStop       func()         // the pending throttled refresh; nil when none
@@ -452,36 +461,6 @@ func (a *App) postEvent(ev events.Event) {
 		if a.ctx.Err() == nil {
 			a.onEvent(ev)
 		}
-	})
-}
-
-// latestFirst leaves the updater's own check at launch, which may start
-// installing, its head start; latestEvery spaces the checks after it.
-const latestFirst, latestEvery = time.Minute, 6 * time.Hour
-
-// watchLatest reads the newer version now and every latestEvery after.
-func (a *App) watchLatest() {
-	a.readLatest()
-	a.after(latestEvery, a.watchLatest)
-}
-
-// readLatest asks the update feed for a newer version, for the sidebar's
-// update card and About's button; not while automatic update checks are
-// off (Settings.UpdateChecks), when only Check for Updates asks.
-func (a *App) readLatest() {
-	if !a.settings.UpdateChecks {
-		return
-	}
-	var v string
-	var auto bool
-	a.do(func(ctx context.Context) (err error) {
-		v, err = a.plat.LatestVersion(ctx)
-		auto = a.plat.UpdatesInstallThemselves()
-		return err
-	}, func(err error) {
-		if err == nil && a.settings.UpdateChecks {
-			a.latest, a.latestInstalls = v, auto
-		} // a dev build, offline: Check for Updates says why
 	})
 }
 

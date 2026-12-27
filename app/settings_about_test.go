@@ -19,7 +19,7 @@ func TestSettingsAboutStates(t *testing.T) {
 			h.openSettings("about")
 			button, call := "检查更新", "CheckForUpdates"
 			if latest != "" {
-				button = "升级到 " + latest
+				button, call = "升级到 "+latest, "InstallUpdate"
 			}
 			version := "版本 " + Version + " (" + runtime.GOOS + "/" + runtime.GOARCH + ")"
 			h.seeExactly(version)

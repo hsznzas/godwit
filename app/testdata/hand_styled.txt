@@ -6,5 +6,5 @@ reader_ai.go 3
 settings_general.go 1
 settings_rules.go 1
 settings_rules_editor.go 2
-shell.go 1
 sync_status.go 1
+update.go 1
