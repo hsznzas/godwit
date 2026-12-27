@@ -1200,7 +1200,13 @@ func TestDraftsListRoute(t *testing.T) {
 	}
 	h.waitMail("the drafts counted", func() bool { return h.app.mail.draftCount == 2 })
 	h.tt.Frame()
-	if n := h.countTexts("草稿"); n != 2 {
+	n := 0 // the sidebar's: the list's own 新草稿 filter is another text
+	for _, s := range h.tt.Texts() {
+		if s == "草稿" {
+			n++
+		}
+	}
+	if n != 2 {
 		t.Fatalf("%d 草稿 entries, want every account's and the account's one: %q", n, h.tt.Texts())
 	}
 	h.navigate(Route{Page: PageMail, View: core.View{FolderID: h.folderOf(accs[0], "drafts").ID}})
