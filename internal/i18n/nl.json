@@ -620,6 +620,7 @@
   "reader_remote_blocked": "{arg1, number, ::group-off} externe afbeeldingen geblokkeerd zodat de afzender niet kan zien of je dit bericht hebt geopend",
   "reader_print": "E-mail afdrukken",
   "reader_reply": "Beantwoorden",
+  "reader_draft": "Concept",
   "reader_edit_draft": "Concept bewerken",
   "reader_reply_all": "Allen beantwoorden",
   "reader_reply_wit": "Vraag Wit om {arg1} te antwoorden…",

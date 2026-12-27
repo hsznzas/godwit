@@ -620,6 +620,7 @@
   "reader_remote_blocked": "Đã chặn {arg1, number, ::group-off} hình ảnh từ xa để người gửi không biết bạn đã mở thư này hay chưa",
   "reader_print": "In email",
   "reader_reply": "Trả lời",
+  "reader_draft": "Thư nháp",
   "reader_edit_draft": "Sửa thư nháp",
   "reader_reply_all": "Trả lời tất cả",
   "reader_reply_wit": "Nhờ Wit trả lời {arg1}…",

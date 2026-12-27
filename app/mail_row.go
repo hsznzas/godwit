@@ -160,6 +160,25 @@ func rowBox(y float32, it mailItem, strength float32, body func()) ui.Element {
 	})
 }
 
+// linkRows tells each row the row right below it (mailItem.below).
+func linkRows(lines []mailLine) {
+	row := func(l mailLine) bool { return l.e.head == "" && l.e.group == "" }
+	for i := range len(lines) - 1 {
+		if row(lines[i]) && row(lines[i+1]) {
+			lines[i].it.below = lines[i+1].key
+		}
+	}
+}
+
+// rowRule is the hairline under a list row, in the gap before the next, from
+// where its text starts. A chosen row's fill is edge enough: beside one, it goes.
+func rowRule(chosen func() bool) {
+	c := ui.Current()
+	th := ui.Untrack(c.Theme)
+	kit.Separator(false).PassThrough(true).Role(ui.RoleNone).Style(style.Position(style.Absolute), style.Bottom(-theme.Stroke), style.Right(theme.RowDotGutter),
+		style.Left(th.Space(2)+th.Space(8)+th.Space(2.5)), style.When(chosen, style.Opacity(0)))
+}
+
 // hoverRow is a rowBox whose body is told whether the pointer is on it.
 func (p *mailPage) hoverRow(y float32, it mailItem, strength float32, body func(hovered func() bool)) ui.Element {
 	on := ui.NewSignal(false)

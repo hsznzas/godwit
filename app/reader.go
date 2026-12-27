@@ -118,6 +118,7 @@ type session struct {
 	threadIDs    []int64
 	thread       core.Thread         // as last read: its copies read with what shows
 	programReply programReply        // the newest reply a program drafted for it, for the reply bar
+	ownDrafts    []ownDraft          // the user's own drafts answering it, shown as cards after its messages
 	labels       []core.AppliedLabel // the thread's
 	open         map[int64]bool      // messages shown in full
 	focus        int64               // the message last expanded, or whose page took ⌘S/⌘P: what save and print act on while it is open
@@ -423,6 +424,7 @@ func (r *reader) load(k [2]int64) {
 			r.setDeadline(*opened.Deadline) // the band in the thread's first layout, not after its paint
 		}
 		r.threadIDs, r.labels, r.thread, r.programReply = nil, labels[k[0]], th, newProgramReply(th.Drafts)
+		r.ownDrafts = newOwnDrafts(th.OwnDrafts, k[1])
 		for _, m := range th.Messages {
 			r.threadIDs = append(r.threadIDs, m.ID)
 		}
@@ -1637,7 +1639,10 @@ func (r *reader) threadPane(next *session) {
 				ui.Column().Style(style.Width(style.Fill), style.Gap(th.Space(2)), style.PaddingTop(th.Space(4)), style.PaddingX(th.Space(7)),
 					style.PaddingBottom(func() float32 { return bottom.Get() + th.Space(8) })).Children(func() {
 					live.Page(r.viewBand) // a view's status heads the conversation below the header hairline
-					ui.Column().Style(style.Width(style.Fill), style.Gap(th.Space(2))).Children(func() { r.renderMessages() })
+					ui.Column().Style(style.Width(style.Fill), style.Gap(th.Space(2))).Children(func() {
+						r.renderMessages()
+						r.ownDraftCards()
+					})
 					live.Page(r.viewWhyLine)
 				})
 			})
@@ -2069,7 +2074,7 @@ func (r *reader) starred() bool {
 // renderMessages renders a thread's messages, each a paper of its own. A thread of more than
 // Settings.ThreadCollapseThreshold messages keeps its newest that many in
 // sight; of its history before them, the open ones show and each run of two
-// or more folded collapses into a card. A card shows the whole history,
+// or more folded collapses into a card, but a draft never does. A card shows the whole history,
 // under one card that collapses it again, open ones and all. A message the
 // reader folds stays in sight (historyOpen), not taken into the history.
 func (r *reader) renderMessages() {
@@ -2089,7 +2094,9 @@ func (r *reader) renderMessages() {
 		if st.ThreadCollapse {
 			history = max(0, len(r.msgs)-st.ThreadCollapseThreshold)
 		}
-		hidden := func(i int) bool { return i < history && !r.historyShown && !r.historyOpen[r.msgs[i].ID] }
+		hidden := func(i int) bool {
+			return i < history && !r.historyShown && !r.historyOpen[r.msgs[i].ID] && !r.inServerDrafts(r.msgs[i])
+		}
 		var out []piece
 		if history > 0 && r.historyShown {
 			out = append(out, piece{history: true, i: 0, j: 0})
@@ -2179,6 +2186,9 @@ func (r *reader) renderMessages() {
 					r.revealAt(m.ID, part)
 					r.message(m)
 				default:
+					if r.inServerDrafts(m) {
+						r.revealAt(m.ID, part)
+					}
 					r.folded(m)
 				}
 			})
@@ -2316,13 +2326,13 @@ func (r *reader) folded(m core.MessageSummary) {
 	type row struct {
 		from, name, snippet, gist, date string
 		avatar                          ui.ImageSource
-		blocked                         bool
+		blocked, draft                  bool
 		badge                           badgeState
 		width                           float32
 	}
 	live.On(func() row {
 		n := r.now(m)
-		return row{n.From, n.FromName, n.Snippet, r.gist(n.ID), listTime(r.p.a.clock.Now(), n.Date), r.shownAvatar(n), r.isBlocked(n.From), r.badgeState(n.Security), r.p.a.readerMaxWidth()}
+		return row{n.From, n.FromName, n.Snippet, r.gist(n.ID), listTime(r.p.a.clock.Now(), n.Date), r.shownAvatar(n), r.isBlocked(n.From), r.inServerDrafts(n), r.badgeState(n.Security), r.p.a.readerMaxWidth()}
 	}, func(row) { r.foldedRow(r.now(m)) })
 }
 
@@ -2331,11 +2341,19 @@ func (r *reader) foldedRow(m core.MessageSummary) {
 	t, th := theme.Of(), ui.Untrack(c.Theme)
 	name, _ := senderOf(m)
 	avatar := r.shownAvatar(m) // else its initial
+	draft := r.inServerDrafts(m)
 	r.column().Children(func() {
 		// 44 high from its content: the paper's 2 and the avatar's 4 above it, as an open message's header has them, so its avatar stays exactly where it was.
-		paperButton(func() { r.toggle(m.ID) }).Style(style.AlignSelf(style.Stretch), style.Gap(th.Space(2.5)), style.Padding(th.Space(0.5), th.Space(3))).Children(func() {
+		paper := paperButton(func() { r.toggle(m.ID) }).Style(style.AlignSelf(style.Stretch), style.Gap(th.Space(2.5)), style.Padding(th.Space(0.5), th.Space(3)))
+		if draft {
+			paper.Style(draftEdge(t))
+		}
+		paper.Children(func() {
 			kit.AvatarImage(name, avatar).Style(style.Margin(th.Space(1), 0))
 			ui.Text(name).Style(style.FontWeight(500), style.SingleLine(true), style.NoShrink(true))
+			if draft {
+				draftBadge()
+			}
 			if r.isBlocked(m.From) {
 				kit.Badge(i18n.T("reader.blocked_badge"))
 			}
@@ -2350,6 +2368,9 @@ func (r *reader) foldedRow(m core.MessageSummary) {
 				})
 			} else {
 				ui.Text(m.Snippet).Style(style.TextColor(t.Muted), style.SingleLine(true), style.Grow(1), style.Shrink(1))
+			}
+			if draft {
+				editDraftButton(func() { r.p.a.openServerDraft(m.ID) })
 			}
 			kit.Text(listTime(r.p.a.clock.Now(), m.SentAt), t.Text.Xs).Style(style.TextColor(t.Muted)).Style(style.NoShrink(true))
 			foldArrow(0)
@@ -2621,7 +2642,11 @@ func (r *reader) message(m core.MessageSummary) {
 	th := ui.Untrack(c.Theme)
 	// An expanded message sits directly on the reading sheet (no outer card border),
 	// indented 12 each side so its avatar lines up with the subject and folded rows.
-	r.column().Style(style.Padding(th.Space(2), th.Space(3), th.Space(2.5)), style.Gap(th.Space(3.5))).Children(func() {
+	sheet := r.column().Style(style.Padding(th.Space(2), th.Space(3), th.Space(2.5)), style.Gap(th.Space(3.5)))
+	if r.inServerDrafts(m) { // but a draft keeps its folded row's dashed edge
+		kit.Card(sheet, kit.ToneOutline).Style(draftEdge(theme.Of()))
+	}
+	sheet.Children(func() {
 		// the header, 14 above what follows; the AI parts, alerts and body in a column of their own 10 apart
 		ui.Column().Style(style.Width(style.Fill), style.Gap(th.Space(2.5))).Children(func() {
 			r.messageHead(m)
@@ -2729,6 +2754,9 @@ func (r *reader) senderRow(m core.MessageSummary) {
 					}
 					ui.Icon(icons.Get("chevron-down")).Style(style.Width(theme.IconXs), style.Height(theme.IconXs)).Style(style.TextColor(t.Muted))
 				})
+				if r.inServerDrafts(m) {
+					draftBadge()
+				}
 				live.Show(func() bool { return r.isBlocked(m.From) }, func() {
 					badge := kit.Pressable(kit.PressableOpts{})
 					senderActions(badge)

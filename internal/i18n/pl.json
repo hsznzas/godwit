@@ -625,6 +625,7 @@
   "reader_remote_blocked": "{arg1, plural, one {Zablokowano {arg1, number, ::group-off} zdalny obraz} few {Zablokowano {arg1, number, ::group-off} zdalne obrazy} many {Zablokowano {arg1, number, ::group-off} zdalnych obrazów} other {Zablokowano {arg1, number, ::group-off} zdalnego obrazu}}, aby nadawca nie dowiedział się, czy otwarto tę wiadomość",
   "reader_print": "Drukuj e-mail",
   "reader_reply": "Odpowiedz",
+  "reader_draft": "Wersja robocza",
   "reader_edit_draft": "Edytuj wersję roboczą",
   "reader_reply_all": "Odpowiedz wszystkim",
   "reader_reply_wit": "Poproś Wita o odpowiedź dla {arg1}…",

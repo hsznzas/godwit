@@ -620,6 +620,7 @@
   "reader_remote_blocked": "開封追跡を防ぐため、{arg1, number, ::group-off} 件のリモート画像をブロックしました",
   "reader_print": "メールを印刷",
   "reader_reply": "返信",
+  "reader_draft": "下書き",
   "reader_edit_draft": "下書きを編集",
   "reader_reply_all": "全員に返信",
   "reader_reply_wit": "{arg1} への返信を Wit に頼む…",

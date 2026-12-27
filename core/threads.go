@@ -65,6 +65,10 @@ type Thread struct {
 	// forward a message of the thread and are not in the outbox, oldest first:
 	// the reply bar names the newest, to open in the compose window (ADR 0043).
 	Drafts []Draft
+	// OwnDrafts are the user's own such drafts, oldest first, which the reader
+	// shows as cards: every draft that marks the conversation in the list is
+	// in it. Read for the interface alone; a program lists drafts itself.
+	OwnDrafts []Draft `json:",omitempty"`
 }
 
 // ListThreads lists threads with at least one message in the view, newest first.
@@ -326,7 +330,7 @@ func (s *Service) GetThread(ctx context.Context, id int64) (Thread, error) {
 		return Thread{}, err
 	}
 	ds, err := s.db.Query(ctx, `SELECT d.id FROM drafts d JOIN messages m ON m.id = d.source_message_id
-		WHERE m.thread_id = ? AND d.from_program = 1 AND `+sc.drafts("d")+` AND d.id NOT IN (SELECT draft_id FROM outbox WHERE draft_id IS NOT NULL) ORDER BY d.id`, id)
+		WHERE m.thread_id = ? AND (d.from_program = 1 OR ?) AND `+sc.drafts("d")+` AND d.id NOT IN (SELECT draft_id FROM outbox WHERE draft_id IS NOT NULL) ORDER BY d.id`, id, uiSessionFromContext(ctx) != nil)
 	if err != nil {
 		return Thread{}, err
 	}
@@ -335,7 +339,11 @@ func (s *Service) GetThread(ctx context.Context, id int64) (Thread, error) {
 		if err != nil {
 			return Thread{}, err
 		}
-		t.Drafts = append(t.Drafts, s.approvalView(ctx, d))
+		if d.FromProgram {
+			t.Drafts = append(t.Drafts, s.approvalView(ctx, d))
+		} else {
+			t.OwnDrafts = append(t.OwnDrafts, d)
+		}
 	}
 	return t, nil
 }

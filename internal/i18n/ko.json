@@ -620,6 +620,7 @@
   "reader_remote_blocked": "보낸 사람이 메일 열람 여부를 추적하지 못하도록 원격 이미지 {arg1, number, ::group-off}개를 차단했습니다",
   "reader_print": "이메일 인쇄",
   "reader_reply": "답장",
+  "reader_draft": "초안",
   "reader_edit_draft": "초안 편집",
   "reader_reply_all": "전체 답장",
   "reader_reply_wit": "{arg1}에게 보낼 답장을 Wit에게 부탁하기…",

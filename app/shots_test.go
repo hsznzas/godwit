@@ -427,6 +427,21 @@ func TestShots(t *testing.T) {
 		s.drain()
 		shot(s.harness, "Calendar")
 	})
+	t.Run("DraftOnServer", func(t *testing.T) { // in a long thread's history, and open
+		s := shotDesignMail(t, noAuto)
+		if err := s.env.IMAP(s.you.ID).User.Create("Drafts", nil); err != nil {
+			t.Fatal(err)
+		}
+		s.putSeen(s.you, "Drafts", coretest.Msg(s.you.Email, "mark@partner.example", "Re: 11 月联合发布：计划与分工", "预算没问题，周五前确认。", coretest.InReplyTo("long1@x"), at(day(10, 3, 9, 0), 0)))
+		s.syncNow(s.you)
+		s.click("11 月联合发布：计划与分工")
+		s.waitMail("the draft's card", func() bool { return s.tt.HasText(i18n.T("reader.edit_draft")) })
+		s.settle()
+		shot(s.harness, "DraftOnServer")
+		s.post(func() { r := s.app.mail.reader; r.toggle(r.newestDraft()) })
+		s.settle()
+		shot(s.harness, "DraftOnServerOpen")
+	})
 	t.Run("DraftMark", func(t *testing.T) {
 		s := shotMail(t, noAuto)
 		d, err := s.env.Svc.NewDraft(context.Background(), s.you.ID, "reply", s.idOf("proposal"))
@@ -441,6 +456,10 @@ func TestShots(t *testing.T) {
 		s.post(func() { s.app.update.version = "1.51.0" })
 		s.drain()
 		shot(s.harness, "DraftMark")
+		s.click("Q4 partnership proposal")
+		s.see(i18n.T("reader.edit_draft"))
+		s.settle()
+		shot(s.harness, "DraftInThread")
 		s.post(func() { s.app.update.step, s.app.update.percent = updateInstalling, 42 })
 		s.click("新草稿")
 		s.settle()

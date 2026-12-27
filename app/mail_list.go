@@ -56,7 +56,8 @@ type mailItem struct {
 	Msg                    core.MessageSummary // a message row's own summary
 	Labels                 []core.AppliedLabel
 	Security               gomail.SecurityReport
-	UnsubMsgID             int64 // message carrying a valid List-Unsubscribe header (0 for none)
+	UnsubMsgID             int64  // message carrying a valid List-Unsubscribe header (0 for none)
+	below                  string // the key of the row right below in the list, a hairline apart; "" before a heading or the end
 
 	// In a view: its group, and what ViewRow says of it.
 	Group       string
@@ -2011,6 +2012,7 @@ func (p *mailPage) mailList(ls *listSel) {
 			}
 			d.lines[i], d.at[l.key] = l, i
 		}
+		linkRows(d.lines)
 		return d
 	}), nil)
 	// Only hand kit.List a new slice when its row keys or order change: each row
@@ -2077,7 +2079,10 @@ func (p *mailPage) mailList(ls *listSel) {
 				if i, ok := data.Peek().at[r.key]; ok {
 					it = data.Peek().lines[i].it
 				}
-				p.item(it).ContextMenu(func(m *ui.Menu) { p.rowMenu(m, ls, it, data.Peek().rows, doAct) })
+				row := p.item(it).ContextMenu(func(m *ui.Menu) { p.rowMenu(m, ls, it, data.Peek().rows, doAct) })
+				if it.below != "" {
+					row.Children(func() { rowRule(func() bool { return ls.sel.Has(it.key()) || ls.sel.Has(it.below) }) })
+				}
 			})
 		}).Style(style.Grow(1), style.Padding(0, padR, 0, th.Space(2)), style.Gap(theme.Stroke))
 	}) // rows a hairline apart: two chosen ones stay two

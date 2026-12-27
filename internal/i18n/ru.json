@@ -620,6 +620,7 @@
   "reader_remote_blocked": "Заблокировано внешних изображений: {arg1, number, ::group-off}, чтобы отправитель не узнал, открывали ли вы это письмо",
   "reader_print": "Печать письма",
   "reader_reply": "Ответить",
+  "reader_draft": "Черновик",
   "reader_edit_draft": "Редактировать черновик",
   "reader_reply_all": "Ответить всем",
   "reader_reply_wit": "Попросить Wit ответить: {arg1}…",

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.50.1 (2026-12-27)
+
+
+### Bug Fixes
+
+* **drafts:** a conversation marked as having a draft now shows it: your own unsent reply is a card with a dashed edge and an Edit draft button, a draft saved on the server is marked the same way and no longer folds away among earlier emails, and a Draft badge under the subject scrolls to it
+* **list:** a thin line between emails
+
 ## 1.50.0 (2026-12-27)
 
 

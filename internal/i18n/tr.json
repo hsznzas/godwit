@@ -620,6 +620,7 @@
   "reader_remote_blocked": "Gönderenin bu iletiyi açıp açmadığınızı anlamaması için {arg1, number, ::group-off} uzak görsel engellendi",
   "reader_print": "E-postayı yazdır",
   "reader_reply": "Yanıtla",
+  "reader_draft": "Taslak",
   "reader_edit_draft": "Taslağı düzenle",
   "reader_reply_all": "Tümünü yanıtla",
   "reader_reply_wit": "Wit''ten {arg1} için yanıt iste…",

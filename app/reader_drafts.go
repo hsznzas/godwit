@@ -1,7 +1,9 @@
 package app
 
 import (
+	"fmt"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -28,7 +30,89 @@ func newProgramReply(ds []core.Draft) programReply {
 		return programReply{}
 	}
 	d := ds[len(ds)-1]
-	return programReply{d.ID, strings.Join(strings.Fields(richtext.FromComposeHTML(d.HTML).PlainText()), " ")}
+	return programReply{d.ID, draftPreview(d)}
+}
+
+// draftPreview is a draft's first words, on one line.
+func draftPreview(d core.Draft) string {
+	return strings.Join(strings.Fields(richtext.FromComposeHTML(d.HTML).PlainText()), " ")
+}
+
+// ownDraft is a reply or forward the user left unsent, as its card shows it.
+type ownDraft struct {
+	id      int64
+	preview string
+	at      time.Time
+}
+
+// newOwnDrafts are the cards of a thread's own drafts; of a message shown
+// alone (not 0), only those that answer it.
+func newOwnDrafts(ds []core.Draft, message int64) []ownDraft {
+	var out []ownDraft
+	for _, d := range ds {
+		if message == 0 || d.SourceMessageID == message {
+			out = append(out, ownDraft{d.ID, draftPreview(d), d.UpdatedAt})
+		}
+	}
+	return out
+}
+
+// draftEdge is the dashed edge that sets a draft apart from the mail around
+// it, in the color of its mark in the list. It goes on an outlined box.
+func draftEdge(t theme.Tokens) s.Attr {
+	return s.Of(s.BorderColor(t.Attention), s.BorderStyle(s.Dashed))
+}
+
+func draftBadge() {
+	kit.BadgeWith(i18n.T("reader.draft"), kit.BadgeOpts{Tone: kit.BadgeWarning, Icon: "square-pen"}).Style(s.NoShrink(true))
+}
+
+func editDraftButton(edit func()) {
+	kit.Button(i18n.T("reader.edit_draft"), kit.ButtonOpts{Variant: kit.Outline, Size: kit.SizeXs}).Style(s.NoShrink(true)).OnClick(live.H(edit))
+}
+
+// ownDraftCards are the user's own drafts after the thread's messages, where
+// the reply will come. A click opens one in its compose window.
+func (r *reader) ownDraftCards() {
+	live.On(func() string { return fmt.Sprint(r.ownDrafts, r.p.a.readerMaxWidth()) }, func(string) {
+		for _, d := range r.ownDrafts {
+			r.ownDraftCard(d)
+		}
+	})
+}
+
+func (r *reader) ownDraftCard(d ownDraft) {
+	c := ui.Current()
+	t, th := theme.Of(), ui.Untrack(c.Theme)
+	open := func() { r.p.a.OpenDraft(d.id) }
+	box := r.column()
+	r.revealAt(-d.id, box)
+	box.Children(func() {
+		paperButton(open).Style(s.AlignSelf(s.Stretch), s.Height(th.Space(11)), s.Gap(th.Space(2.5)), s.Padding(0, th.Space(3)), draftEdge(t)).
+			ContextMenu(func(m *ui.Menu) {
+				m.Item(i18n.T("reader.edit_draft")).OnClick(live.H(open))
+				m.Item(i18n.T("mail.draft.delete")).OnClick(live.H(func() { r.p.deleteDraft(d.id) }))
+			}).Children(func() {
+			draftBadge()
+			ui.Text(d.preview).Style(s.TextColor(t.Muted), s.SingleLine(true), s.Grow(1), s.Shrink(1))
+			editDraftButton(open)
+			kit.Text(listTime(r.p.a.clock.Now(), d.at), t.Text.Xs).Style(s.TextColor(t.Muted), s.NoShrink(true))
+		})
+	})
+}
+
+// newestDraft is the card to scroll to for the thread's draft: a message kept
+// in Drafts on the server, or (negative) one of ownDrafts; 0 for none.
+func (r *reader) newestDraft() int64 {
+	if n := len(r.ownDrafts); n > 0 {
+		return -r.ownDrafts[n-1].id
+	}
+	for i := len(r.msgs) - 1; i >= 0; i-- {
+		if r.inServerDrafts(r.msgs[i]) {
+			return r.msgs[i].ID
+		}
+	}
+	return 0
 }
 
 // programReplyRow heads the reply bar while a program's reply waits.

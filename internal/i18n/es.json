@@ -620,6 +620,7 @@
   "reader_remote_blocked": "Se bloquearon {arg1, number, ::group-off} imágenes remotas para que el remitente no pueda saber si abriste este mensaje",
   "reader_print": "Imprimir correo",
   "reader_reply": "Responder",
+  "reader_draft": "Borrador",
   "reader_edit_draft": "Editar borrador",
   "reader_reply_all": "Responder a todos",
   "reader_reply_wit": "Pide a Wit que responda a {arg1}…",

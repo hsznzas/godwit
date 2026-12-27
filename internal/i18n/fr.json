@@ -620,6 +620,7 @@
   "reader_remote_blocked": "{arg1, number, ::group-off} images distantes bloquées pour empêcher l’expéditeur de savoir si vous avez ouvert ce message",
   "reader_print": "Imprimer l'e-mail",
   "reader_reply": "Répondre",
+  "reader_draft": "Brouillon",
   "reader_edit_draft": "Modifier le brouillon",
   "reader_reply_all": "Répondre à tous",
   "reader_reply_wit": "Demander à Wit de répondre à {arg1}…",

@@ -1163,6 +1163,7 @@
   },
   "reader_print": "Print email",
   "reader_reply": "Reply",
+  "reader_draft": "Draft",
   "reader_edit_draft": "Edit draft",
   "reader_reply_all": "Reply all",
   "reader_reply_wit": "Ask Wit to reply to {arg1}…",

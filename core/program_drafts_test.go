@@ -82,6 +82,12 @@ func TestApproveDraft(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, th.Drafts, 1, "only the program's draft")
 	assert.Equal(t, d.ID, th.Drafts[0].ID)
+	assert.Empty(t, th.OwnDrafts, "a program is not handed the user's")
+	th, err = e.Svc.GetThread(ui, thread)
+	require.NoError(t, err)
+	require.Len(t, th.OwnDrafts, 1, "the reader shows the user's own")
+	assert.Equal(t, own.ID, th.OwnDrafts[0].ID)
+	require.Len(t, th.Drafts, 1)
 
 	shown := d.Revision
 	d.HTML = "<p>swapped after the user looked</p>"

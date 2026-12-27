@@ -620,6 +620,7 @@
   "reader_remote_blocked": "已阻擋 {arg1, number, ::group-off} 張遠端圖片，防止寄件人追蹤你是否開啟了郵件",
   "reader_print": "列印郵件",
   "reader_reply": "回覆",
+  "reader_draft": "草稿",
   "reader_edit_draft": "編輯草稿",
   "reader_reply_all": "全部回覆",
   "reader_reply_wit": "讓 Wit 幫你回覆 {arg1}…",

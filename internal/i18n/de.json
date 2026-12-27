@@ -625,6 +625,7 @@
   "reader_remote_blocked": "{arg1, number, ::group-off} externe Bilder blockiert, damit der Absender nicht erkennen kann, ob diese Nachricht geöffnet wurde",
   "reader_print": "E-Mail drucken",
   "reader_reply": "Antworten",
+  "reader_draft": "Entwurf",
   "reader_edit_draft": "Entwurf bearbeiten",
   "reader_reply_all": "Allen antworten",
   "reader_reply_wit": "Wit um eine Antwort an {arg1} bitten…",

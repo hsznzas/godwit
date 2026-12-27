@@ -25,6 +25,9 @@ func (r *reader) labelRow() {
 			kit.Text(i18n.Tf("reader.thread.count", len(r.msgs)), t.Text.Xs).Style(s.TextColor(t.Muted))
 			ui.Box().Style(s.Width(theme.Stroke), s.Height(th.Space(3))).Style(s.Margin(0, th.Space(1.5)), s.BorderColor(t.Border), s.BorderWidth(0, 0, 0, theme.Hairline))
 		}
+		if id := r.newestDraft(); id != 0 && len(r.msgs)+len(r.ownDrafts) > 1 {
+			kit.BadgeButton(i18n.T("reader.draft"), kit.BadgeOpts{Tone: kit.BadgeWarning, Icon: "square-pen"}).OnClick(live.H(func() { r.revealID = id }))
+		}
 		for _, l := range r.labels {
 			id := l.LabelID
 			a.labelChip(l, func(m *ui.Menu) { r.labelMenu(m, t) }, func() { r.setLabel(id, false) })
