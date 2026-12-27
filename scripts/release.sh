@@ -15,7 +15,7 @@ key=${1:-"$HOME/Library/Application Support/mygo/update-keys/mygo-update.key"}
 version=$(sed -n 's/^  version: "\([^"]*\)".*/\1/p' mygo.config.ts)
 git fetch --quiet origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "release: HEAD is not what origin/main has" >&2; exit 1; }
-if state=$(gh release view "v$version" --json isDraft --jq .isDraft 2>/dev/null) && [ "$state" = false ]; then
+if state=$(gh release view "v$version" -R hsznzas/godwit --json isDraft --jq .isDraft 2>/dev/null) && [ "$state" = false ]; then
   echo "release: v$version is already published; raise the version" >&2
   exit 1
 fi
@@ -29,4 +29,4 @@ export MYGO_UPDATER_PRIVATE_KEY
 mise exec -- go tool mygo build -platform darwin/arm64 -skip-notarize -upload
 
 echo "Draft v$version is ready. Publish it with:"
-echo "  gh release edit v$version --draft=false --latest"
+echo "  gh release edit v$version -R hsznzas/godwit --draft=false --latest"
