@@ -7,6 +7,7 @@ ApproveDraft
 CachedAttachments
 CachedImage
 CachedImageDims
+CalendarEvents
 CancelTrayQuit
 Changes
 ConfirmCleanup
@@ -31,6 +32,8 @@ InboxOnly
 InlineImagesStream
 InstallPluginFromRegistryStream
 JoinAccountSync
+LinkCalendar
+ListCalendars
 MCPHTTPToken
 ModelServiceAvatar
 NewProgramDraft
@@ -48,6 +51,7 @@ ReplaceUIBackend
 RotateMCPHTTPToken
 SendLater
 SenderAvatar
+SetCalendarShown
 SetComposeOpen
 SetGPGPath
 SetInboxOnly
@@ -59,8 +63,10 @@ StoreLatestVersion
 SummarizeUnreplied
 SummaryArrivalState
 SyncAccounts
+SyncCalendars
 SystemTranslatorLanguages
 ThreadDeadline
 TrayShown
 UndoRemoveAppAndWitDeadlines
 UndoSetThreadDeadline
+UnlinkCalendar

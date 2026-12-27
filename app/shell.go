@@ -180,6 +180,9 @@ func (a *App) onEvent(ev events.Event) {
 			a.quit()
 		}
 		return
+	case events.CalendarsChanged: // the calendar page and the accounts' settings, not mail
+		a.calendar().load()
+		return
 	case events.AddressBooksChanged:
 		a.mail.reader.avatarsChanged(contactsChanged)
 		a.contacts().avatars = nil
@@ -661,7 +664,7 @@ func (a *App) titleBar(h float32) {
 			if k.page == PageSettings {
 				return
 			}
-			searchable := k.page == PageMail || k.page == PageContacts || k.page == PageWit
+			searchable := switchPage(k.page)
 			if k.title != "" || searchable { // the search field keeps its place without a title
 				// the list's width and the gap to the reader, as the panels below
 				ui.Row().Style(s.Align(s.Center), s.Gap(th.Space(2)), s.Width(live.F(func() float32 { return a.listWidth() + th.Space(2) })), s.MinWidth(0), s.Shrink(titleShrink), s.Padding(0, 0, 0, th.Space(4))).Children(func() {
@@ -816,7 +819,7 @@ func (a *App) contextBar() {
 					Disabled(live.F(func() bool { return a.sidebarHidden })).Children(func() {
 					live.On(func() Page { return a.route.Page }, func(page Page) {
 						switch page {
-						case PageMail, PageContacts, PageWit:
+						case PageMail, PageContacts, PageWit, PageCalendar:
 							a.pageSwitch()
 						case PageSettings:
 							if sp, ok := a.pages[PageSettings].(*settingsPage); ok {
@@ -962,7 +965,7 @@ func (a *App) body() {
 				// Include gap on the right so sidebarScroll reaches the content panel's border;
 				// sidebarInset keeps every sidebar item clear of both the gap and the scroll bar.
 				top := live.F(func() float32 {
-					if a.route.Page == PageMail || a.route.Page == PageWit || a.route.Page == PageContacts || splitChrome() {
+					if switchPage(a.route.Page) || splitChrome() {
 						return 0 // the page switch (or splitChrome's context bar) sits right above
 					}
 					return th.Space(3)
@@ -1075,7 +1078,7 @@ func panelRadius() float32 {
 
 // pageSwitch is the Mail / Contacts / Wit switch at the top of their sidebars.
 func (a *App) pageSwitch() ui.Element {
-	routes := []Route{{Page: PageMail, View: core.View{Unified: "inbox"}}, {Page: PageContacts}, {Page: PageWit}}
+	routes := []Route{{Page: PageMail, View: core.View{Unified: "inbox"}}, {Page: PageContacts}, {Page: PageWit}, {Page: PageCalendar}}
 	index := func() int { return slices.IndexFunc(routes, func(r Route) bool { return r.Page == a.route.Page }) }
 	sel := ui.NewSignal(ui.Untrack(live.F(index)))
 	ui.Watch(live.F(index), func(i, _ int) { sel.Set(i) })
@@ -1083,6 +1086,7 @@ func (a *App) pageSwitch() ui.Element {
 		{Icon: "mail", Label: i18n.T("shell.nav.mail")},
 		{Icon: "contacts", Label: i18n.T("shell.nav.contacts")},
 		{Icon: "sparkles", Label: i18n.T("shell.nav.wit")},
+		{Icon: "calendar", Label: i18n.T("shell.nav.calendar")},
 	}).OnChange(func() { defer live.Bump(); a.navigate(routes[sel.Peek()]) })
 }
 
@@ -1159,6 +1163,8 @@ func (a *App) sidebarFoot() {
 					name = i18n.T("shell.nav.wit")
 				case PageContacts:
 					name = i18n.T("shell.nav.contacts")
+				case PageCalendar:
+					name = i18n.T("shell.nav.calendar")
 				}
 				ui.Column().Style(s.Width(s.Fill), s.Padding(th.Space(2), 0, 0, 0), s.BorderColor(t.Border), s.BorderWidth(theme.Hairline, 0, 0, 0)).Children(func() {
 					b := kit.SidebarItem(kit.SidebarItemOpts{Small: true, OnClick: func() { defer live.Bump(); a.navigate(r) }}).
@@ -1299,11 +1305,16 @@ func (a *App) updateCard() {
 	})
 }
 
+// switchPage reports whether p is one of pageSwitch's.
+func switchPage(p Page) bool {
+	return p == PageMail || p == PageWit || p == PageContacts || p == PageCalendar
+}
+
 // leaveSettings is where settings' way back goes: the last page before
 // settings in the history, else the inbox.
 func (a *App) leaveSettings() Route {
 	for i := len(a.history) - 1; i >= 0; i-- {
-		if r := a.history[i]; r.Page == PageMail || r.Page == PageWit || r.Page == PageContacts {
+		if r := a.history[i]; switchPage(r.Page) {
 			return r
 		}
 	}

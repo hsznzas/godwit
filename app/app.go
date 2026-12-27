@@ -184,6 +184,7 @@ const (
 	PageOnboarding
 	PageKit // dev builds only
 	PageContacts
+	PageCalendar
 )
 
 // Route is where the App is.
@@ -401,7 +402,7 @@ func New(d Deps) *App {
 	a.saveSettings = a.svc.SetSettings
 	a.writes = newWriteQueue(a)
 	a.mail = newMailPage(a)
-	a.pages = map[Page]pageView{PageMail: a.mail, PageWit: newAskPage(a), PageSettings: newSettingsPage(a), PageContacts: newContactsPage(a)}
+	a.pages = map[Page]pageView{PageMail: a.mail, PageWit: newAskPage(a), PageSettings: newSettingsPage(a), PageContacts: newContactsPage(a), PageCalendar: newCalendarPage(a)}
 	a.pages[PageOnboarding] = newOnboarding(a, false)
 	a.pages[PageKit] = &kitPage{}
 	a.dev = d.Dev

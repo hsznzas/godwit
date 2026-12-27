@@ -638,6 +638,7 @@ func (p *settingsPage) accountView(acc core.Account) {
 	}
 	settingsSection(i18n.T("settings.account.basic"), "", basic...)
 	p.addressBooks.accountSection(acc)
+	p.calendarSection(acc)
 	p.accountScopeSection(acc)
 	usage := "…"
 	if n, ok := p.usage[acc.ID]; ok {

@@ -19,9 +19,18 @@ import (
 // server's token URL and the Graph server's API root.
 func (e *Env) AddOutlookIMAP(t *testing.T, email string) (acc core.Account, tokenURL, graphURL string) {
 	t.Helper()
-	oa := testoauth.Start(t)
+	acc, oa, graphURL := e.addOutlookIMAP(t, email)
+	return acc, oa.TokenURL, graphURL
+}
+
+func (e *Env) addOutlookIMAP(t *testing.T, email string) (acc core.Account, oa *testoauth.Server, graphURL string) {
+	t.Helper()
+	oa = testoauth.Start(t)
 	oa.GrantScope("openid email offline_access IMAP.AccessAsUser.All SMTP.Send Mail.ReadWrite Mail.Send")
 	core.SetOAuthConfigForTest(t, func(provider string) (auth.OAuthConfig, error) {
+		if provider == core.ProviderOutlookCalendar {
+			return oa.Config("openid", "email"), nil
+		}
 		p, ok := auth.ByID(provider)
 		if !ok || p.OAuth == nil {
 			return auth.OAuthConfig{}, auth.ErrOAuthNotConfigured
@@ -62,5 +71,22 @@ func (e *Env) AddOutlookIMAP(t *testing.T, email string) (acc core.Account, toke
 	if err != nil {
 		t.Fatal(err)
 	}
-	return acc, oa.TokenURL, g.URL()
+	return acc, oa, g.URL()
+}
+
+// Calendars is a fake of Outlook's calendars.
+type (
+	Calendars     = testmail.Calendars
+	CalendarEvent = testmail.CalendarEvent
+)
+
+// AddOutlookCalendars adds email as an Outlook account (AddOutlookIMAP) and
+// serves its calendars until t ends. browse is what its user does with a
+// sign-in page: signs in as email.
+func (e *Env) AddOutlookCalendars(t *testing.T, email string) (acc core.Account, cals *Calendars, browse func(authURL string)) {
+	t.Helper()
+	acc, oa, _ := e.addOutlookIMAP(t, email)
+	cals = testmail.StartCalendars(t, oa.ValidAccess)
+	core.SetCalendarURLForTest(t, core.ProviderOutlookCalendar, cals.URL())
+	return acc, cals, func(authURL string) { oa.Browse(t, authURL, email) }
 }

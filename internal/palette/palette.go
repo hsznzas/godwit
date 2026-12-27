@@ -5,6 +5,8 @@ package palette
 
 import (
 	"math"
+	"strconv"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 )
@@ -14,6 +16,30 @@ type OKLCH struct{ L, C, H float32 }
 
 // Color is the color to draw, wide where the screen is.
 func (o OKLCH) Color() s.Color { return s.Oklch(o.L, o.C, o.H) }
+
+// FromHex reads an sRGB color as "#rrggbb".
+func FromHex(hex string) (OKLCH, bool) {
+	n, err := strconv.ParseUint(strings.TrimPrefix(hex, "#"), 16, 32)
+	if err != nil || len(hex) != len("#rrggbb") || hex[0] != '#' {
+		return OKLCH{}, false
+	}
+	linear := func(v uint64) float64 {
+		x := float64(v&0xff) / 0xff
+		if x <= 0.04045 {
+			return x / 12.92
+		}
+		return math.Pow((x+0.055)/1.055, 2.4)
+	}
+	r, g, b := linear(n>>16), linear(n>>8), linear(n)
+	// Björn Ottosson's sRGB to OKLab.
+	l := math.Cbrt(0.4122214708*r + 0.5363325363*g + 0.0514459929*b)
+	m := math.Cbrt(0.2119034982*r + 0.6806995451*g + 0.1073969566*b)
+	t := math.Cbrt(0.0883024619*r + 0.2817188376*g + 0.6299787005*b)
+	A := 1.9779984951*l - 2.4285922050*m + 0.4505937099*t
+	B := 0.0259040371*l + 0.7827717662*m - 0.8086757660*t
+	h := math.Atan2(B, A) * 180 / math.Pi
+	return OKLCH{float32(0.2104542553*l + 0.7936177850*m - 0.0040720468*t), float32(math.Hypot(A, B)), float32(math.Mod(h+360, 360))}, true
+}
 
 // Mid is the color halfway between a and b: each component averaged, the
 // hue along the shorter arc. A gray (chroma 0) has no hue, so the mid takes

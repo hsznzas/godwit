@@ -418,6 +418,15 @@ func TestShots(t *testing.T) {
 		shot(s.harness, "Scheduled")
 	})
 
+	t.Run("Calendar", func(t *testing.T) {
+		s := shotMail(t, noAuto)
+		s.settle()
+		s.navigate(Route{Page: PageCalendar})
+		shot(s.harness, "CalendarOff")
+		s.post(func() { shotCalendar(s) })
+		s.drain()
+		shot(s.harness, "Calendar")
+	})
 	t.Run("Main", func(t *testing.T) {
 		s := shotDesignMail(t, noQuick)
 		openLena(s)

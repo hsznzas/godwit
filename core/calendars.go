@@ -57,6 +57,13 @@ func calendarOAuth(provider string) (auth.OAuthConfig, bool) {
 	return auth.OAuthConfig{}, false
 }
 
+// CalendarPublicClient is the client acc's calendars sign in with in a build
+// with none of its own; nil if there is none.
+func CalendarPublicClient(acc Account) *auth.PublicClient {
+	cfg, _ := calendarOAuth(CalendarProvider(acc))
+	return cfg.Public
+}
+
 // CalendarAccount is an account whose calendar is turned on. Status is "" until
 // the first read ends, then "ok", "error" (it tries again) or
 // "reauth_required"; StatusDetail says why.

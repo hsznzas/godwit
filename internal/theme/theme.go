@@ -3,6 +3,7 @@
 package theme
 
 import (
+	"math"
 	"reflect"
 	"sync"
 	"time"
@@ -337,6 +338,32 @@ func (t Tokens) Label(name string) LabelColor {
 	}
 	return t.Labels[0]
 }
+
+// Nearest is the label color closest in hue to hex ("#rrggbb"), a calendar's
+// color: gray for one without a hue, blue for none.
+func (t Tokens) Nearest(hex string) LabelColor {
+	c, ok := p.FromHex(hex)
+	switch {
+	case !ok:
+		return t.Label("blue")
+	case c.C < grayChroma:
+		return t.Label("gray")
+	}
+	best, dist := "blue", float64(360)
+	for _, name := range LabelNames {
+		steps, ok := labelSteps[name]
+		if !ok { // gray
+			continue
+		}
+		if d := math.Abs(math.Mod(float64(steps[0].H-c.H)+540, 360) - 180); d < dist {
+			best, dist = name, d
+		}
+	}
+	return t.Label(best)
+}
+
+// grayChroma is the chroma under which a color looks gray.
+const grayChroma = 0.03
 
 // labels: light -100 fill, -200 edge, -700 text; dark -950, -800, -300.
 // Gray is neutral, its dot the primary.

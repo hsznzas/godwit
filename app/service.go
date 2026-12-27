@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/godwit-email/godwit/core"
 	"github.com/godwit-email/godwit/core/ai"
@@ -67,6 +68,12 @@ type Service interface {
 	DraftCounts(ctx context.Context) (map[int64]int, error)
 	DraftFromQuickReply(ctx context.Context, messageID int64, r core.QuickReply) (core.Draft, error)
 	EmptyFolder(ctx context.Context, folderID int64) ([]int64, error)
+	ListCalendars(ctx context.Context) ([]core.CalendarAccount, error)
+	CalendarEvents(ctx context.Context, from, to time.Time) ([]core.CalendarEvent, error)
+	LinkCalendar(ctx context.Context, account int64, flowID string) error
+	UnlinkCalendar(ctx context.Context, account int64) error
+	SetCalendarShown(ctx context.Context, id int64, shown bool) error
+	SyncCalendars(ctx context.Context, account int64) error
 	AccountSyncStatus(ctx context.Context) (core.AccountSyncStatus, error)
 	AccountSyncCode(ctx context.Context) (string, error)
 	EnableAccountSync(ctx context.Context, accountID int64, replace bool) (string, error)

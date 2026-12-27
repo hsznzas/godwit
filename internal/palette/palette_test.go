@@ -1,6 +1,9 @@
 package palette
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestPaletteValues(t *testing.T) {
 	for _, c := range []struct {
@@ -38,5 +41,20 @@ func TestPaletteValues(t *testing.T) {
 	}
 	if Neutral500.Color() == Red600.Color() {
 		t.Error("Color() gives one color for gray and red")
+	}
+}
+
+func TestFromHex(t *testing.T) {
+	c, ok := FromHex("#ff0000")
+	if !ok || math.Abs(float64(c.L)-0.628) > 0.001 || math.Abs(float64(c.C)-0.2577) > 0.001 || math.Abs(float64(c.H)-29.23) > 0.05 {
+		t.Errorf("red = %v %v", c, ok)
+	}
+	if c, ok := FromHex("#808080"); !ok || c.C > 0.001 {
+		t.Errorf("gray = %v %v", c, ok)
+	}
+	for _, bad := range []string{"", "red", "#fff", "0000000", "#gggggg", "#12345678"} {
+		if _, ok := FromHex(bad); ok {
+			t.Errorf("%q read as a color", bad)
+		}
 	}
 }

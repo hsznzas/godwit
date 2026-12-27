@@ -23,6 +23,7 @@ var interactiveMethods = map[string]bool{
 	"SummaryArrivalState": true, "MessageLabels": true, "OpenThread": true,
 	// Switching a view, searching.
 	"ListThreads": true, "ListMessages": true, "ViewContents": true, "ViewGroupPage": true, "Search": true,
+	"ListCalendars": true, "CalendarEvents": true,
 	// What the window and compose read for their frame.
 	"ListAccounts": true, "ListFolders": true, "ListSignatures": true, "ListLabels": true,
 	"AllAccountLabels": true, "GetSettings": true, "LabelModelReady": true, "TaskModel": true,

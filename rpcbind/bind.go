@@ -57,6 +57,8 @@ var table = []Error{
 	{Code: "keychain_unavailable", Err: core.ErrKeychainUnavailable, Key: "error.keychain"},
 	{Code: "secret_not_found", Err: core.ErrSecretNotFound},
 	{Code: "wrong_account", Err: core.ErrWrongAccount},
+	{Code: "calendar_off", Err: core.ErrCalendarOff},
+	{Code: "calendar_denied", Err: core.ErrCalendarDenied},
 	{Code: "graph_consent", Err: core.ErrGraphConsent},
 	{Code: "account_not_found", Err: core.ErrAccountNotFound},
 	{Code: "account_exists", Err: core.ErrAccountExists},
@@ -301,6 +303,10 @@ var uiOnly = map[string]bool{
 	// on or off, joins it or reads the code. No program gets the code or can start the upload.
 	"EnableAccountSync": true, "JoinAccountSync": true, "DisableAccountSync": true,
 	"AccountSyncCode": true, "AccountSyncStatus": true, "SyncAccounts": true,
+	// Calendars (ADR 0073) are the user's own days: their events are for the interface alone, no
+	// program or model reads them, and only the interface's user signs a calendar in.
+	"ListCalendars": true, "CalendarEvents": true, "LinkCalendar": true, "UnlinkCalendar": true,
+	"SetCalendarShown": true, "SyncCalendars": true,
 	// Wire helper for the operating system's installed translation languages.
 	"SystemTranslatorLanguages": true,
 	// The Store package's About check: egress to the Store's catalog, through the user's proxy.

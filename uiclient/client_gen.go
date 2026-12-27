@@ -153,6 +153,10 @@ func (cl *Client) CachedImageDims(src string) core.ImageDims {
 	return callVal[core.ImageDims](cl, context.Background(), "CachedImageDims", src)
 }
 
+func (cl *Client) CalendarEvents(ctx context.Context, from time.Time, to time.Time) ([]core.CalendarEvent, error) {
+	return call[[]core.CalendarEvent](cl, ctx, "CalendarEvents", from, to)
+}
+
 func (cl *Client) CancelOAuth(flowID string) {
 	callVoid(cl, context.Background(), "CancelOAuth", flowID)
 }
@@ -453,6 +457,10 @@ func (cl *Client) LabelModelReady(ctx context.Context) bool {
 	return callVal[bool](cl, ctx, "LabelModelReady")
 }
 
+func (cl *Client) LinkCalendar(ctx context.Context, account int64, flowID string) error {
+	return callErr(cl, ctx, "LinkCalendar", account, flowID)
+}
+
 func (cl *Client) ListAccounts(ctx context.Context) ([]core.Account, error) {
 	return call[[]core.Account](cl, ctx, "ListAccounts")
 }
@@ -471,6 +479,10 @@ func (cl *Client) ListAddressBooks(ctx context.Context) ([]core.AddressBook, err
 
 func (cl *Client) ListApprovals(ctx context.Context, conversationID int64) ([]core.Approval, error) {
 	return call[[]core.Approval](cl, ctx, "ListApprovals", conversationID)
+}
+
+func (cl *Client) ListCalendars(ctx context.Context) ([]core.CalendarAccount, error) {
+	return call[[]core.CalendarAccount](cl, ctx, "ListCalendars")
 }
 
 func (cl *Client) ListConversations(ctx context.Context, kind string) ([]core.Conversation, error) {
@@ -945,6 +957,10 @@ func (cl *Client) SetAppleRelayMailbox(ctx context.Context, mode string) (core.A
 	return call[core.AppleRelayState](cl, ctx, "SetAppleRelayMailbox", mode)
 }
 
+func (cl *Client) SetCalendarShown(ctx context.Context, id int64, shown bool) error {
+	return callErr(cl, ctx, "SetCalendarShown", id, shown)
+}
+
 func (cl *Client) SetConversationModel(ctx context.Context, id int64, ref string, effort string) error {
 	return callErr(cl, ctx, "SetConversationModel", id, ref, effort)
 }
@@ -1129,6 +1145,10 @@ func (cl *Client) SyncAddressBook(ctx context.Context, id int64) error {
 	return callErr(cl, ctx, "SyncAddressBook", id)
 }
 
+func (cl *Client) SyncCalendars(ctx context.Context, account int64) error {
+	return callErr(cl, ctx, "SyncCalendars", account)
+}
+
 func (cl *Client) SyncNow(ctx context.Context, accountID int64) error {
 	return callErr(cl, ctx, "SyncNow", accountID)
 }
@@ -1215,6 +1235,10 @@ func (cl *Client) UndoSetThreadDeadline(ctx context.Context, before core.Removed
 
 func (cl *Client) UninstallPlugin(ctx context.Context, name string) error {
 	return callErr(cl, ctx, "UninstallPlugin", name)
+}
+
+func (cl *Client) UnlinkCalendar(ctx context.Context, account int64) error {
+	return callErr(cl, ctx, "UnlinkCalendar", account)
 }
 
 func (cl *Client) Unsubscribe(ctx context.Context, messageID int64) (core.UnsubscribeResult, error) {
