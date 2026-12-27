@@ -312,6 +312,9 @@ type Service struct {
 	abTimerStop      func() bool             // stops the current 30-minute poll timer
 	abTimerActive    bool                    // true once the background address-book loop armed a timer
 	abWake           chan struct{}           // wakes the background address-book sync loop
+	calMu            sync.Mutex              // guards calSyncs and calTokens
+	calSyncs         map[int64]*calendarSync // a calendar's reads, by account
+	calTokens        map[int64]auth.Grant    // cached access tokens of calendars, by account
 	addressBooksHook func(context.Context)   // optional instance callback invoked on AddressBooksChanged
 
 	sl simpleLoginState // the SimpleLogin integration (simplelogin.go)
@@ -534,6 +537,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	perftrace.Mark("core.start_workers")
 	s.startAddressBookSync()
 	perftrace.Mark("core.address_books")
+	s.startCalendarSync()
 	s.startAccountSyncLoop()
 	s.startSimpleLogin()
 	s.startAppleRelay()

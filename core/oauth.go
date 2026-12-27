@@ -23,6 +23,9 @@ var oauthConfig = func(providerID string) (auth.OAuthConfig, error) {
 	if providerID == ProviderGoogleCardDAV {
 		return auth.GoogleCardDAVOAuth(), nil
 	}
+	if cfg, ok := calendarOAuth(providerID); ok {
+		return cfg, nil
+	}
 	p, ok := auth.ByID(providerID)
 	if !ok || p.OAuth == nil {
 		return auth.OAuthConfig{}, fmt.Errorf("provider %q does not sign in with OAuth", providerID)

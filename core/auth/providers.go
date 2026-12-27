@@ -229,3 +229,33 @@ func GoogleCardDAVOAuth() OAuthConfig {
 		Public:     pub,
 	}
 }
+
+// googleCalendarScope is the one scope Google's CalDAV server takes: it has
+// none that only reads, so Google's page says it may change calendars.
+const googleCalendarScope = "https://www.googleapis.com/auth/calendar"
+
+// GraphCalendarsRead is Microsoft Graph's delegated permission to read calendars.
+const GraphCalendarsRead = "https://graph.microsoft.com/Calendars.Read"
+
+// GoogleCalendarOAuth is GoogleCardDAVOAuth for Google Calendar over CalDAV.
+func GoogleCalendarOAuth() OAuthConfig {
+	cfg := GoogleCardDAVOAuth()
+	cfg.Scopes = []string{"openid", "email", googleCalendarScope}
+	cfg.RequireScope = googleCalendarScope
+	return cfg
+}
+
+// MicrosoftCalendarOAuth is the sign-in that reads the calendars of a Microsoft
+// mail provider's (outlook or microsoft365) account, and nothing else of it.
+func MicrosoftCalendarOAuth(provider string) OAuthConfig {
+	p, _ := ByID(provider)
+	if p.OAuth == nil {
+		return OAuthConfig{}
+	}
+	return OAuthConfig{
+		ClientID: p.OAuth.ClientID,
+		AuthURL:  p.OAuth.AuthURL,
+		TokenURL: p.OAuth.TokenURL,
+		Scopes:   []string{"openid", "email", "offline_access", GraphCalendarsRead},
+	}
+}

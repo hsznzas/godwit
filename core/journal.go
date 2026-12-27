@@ -294,14 +294,15 @@ func classify(e events.Event) (ent journalEntry, ok bool) {
 		ent.topics |= tRuns
 	case events.MCPSendsChanged:
 		ent.topics |= tMCPSends
-	case events.SyncStarted, events.SyncFailed, events.SyncProgress, events.ImportProgress, events.Dropped, events.MCPHTTPChanged, events.DraftConflict, events.CleanupChanged:
+	case events.SyncStarted, events.SyncFailed, events.SyncProgress, events.ImportProgress, events.Dropped, events.MCPHTTPChanged, events.DraftConflict, events.CleanupChanged, events.CalendarsChanged:
 		// A sync start or failure is a notice: what a failure writes (an
 		// account's status, a conflict) publishes its own event, as a server
 		// draft's conflict does (drafts.changed). An
 		// import's messages come as messages.changed. MCP over HTTP's
 		// listener and token are nothing the journal's readers show. The
 		// cleanup record is read again when its page opens; what a cleanup
-		// does to mail comes as messages.changed.
+		// does to mail comes as messages.changed. Calendars reach only
+		// Godwit's own interface (uiOnly), which hears the event itself.
 		return journalEntry{}, false
 	default:
 		if events.Command(e.Type) {

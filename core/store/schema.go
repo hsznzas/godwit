@@ -1291,6 +1291,42 @@ var Migrations = [][]string{{
 		WHEN (SELECT kind FROM accounts WHERE id = NEW.account_id) = 'local_archive'
 			AND NOT (NEW.kind = 'purge' AND json_extract(NEW.payload, '$.role') = 'local')
 		BEGIN SELECT RAISE(IGNORE); END`,
+}, {
+	// Accounts' calendars (ADR 0073): a row for each account whose calendar
+	// is on, its calendars, and their occurrences around now, a cache read
+	// again from the provider. An all-day event's times are midnight UTC of
+	// its days.
+	`CREATE TABLE calendar_links (
+		account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+		oauth_client_id TEXT NOT NULL DEFAULT '',
+		status TEXT NOT NULL DEFAULT '',
+		status_detail TEXT NOT NULL DEFAULT '',
+		last_synced_at INTEGER NOT NULL DEFAULT 0
+	)`,
+	`CREATE TABLE calendars (
+		id INTEGER PRIMARY KEY,
+		account_id INTEGER NOT NULL REFERENCES calendar_links(account_id) ON DELETE CASCADE,
+		remote_id TEXT NOT NULL,
+		name TEXT NOT NULL DEFAULT '',
+		color TEXT NOT NULL DEFAULT '',
+		shown INTEGER NOT NULL DEFAULT 1,
+		version TEXT NOT NULL DEFAULT '',
+		read_at INTEGER NOT NULL DEFAULT 0,
+		UNIQUE(account_id, remote_id)
+	)`,
+	`CREATE TABLE calendar_events (
+		calendar_id INTEGER NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
+		event_id TEXT NOT NULL,
+		start_at INTEGER NOT NULL,
+		end_at INTEGER NOT NULL,
+		all_day INTEGER NOT NULL DEFAULT 0,
+		title TEXT NOT NULL DEFAULT '',
+		location TEXT NOT NULL DEFAULT '',
+		join_url TEXT NOT NULL DEFAULT '',
+		web_url TEXT NOT NULL DEFAULT '',
+		PRIMARY KEY (calendar_id, event_id)
+	) WITHOUT ROWID`,
+	`CREATE INDEX calendar_events_start ON calendar_events(all_day, start_at)`,
 }}
 
 // HistoryRowsVersion is the schema version that keeps a conversation's
