@@ -2529,6 +2529,7 @@ func TestReplySkipsOwnForward(t *testing.T) {
 	h, accs := mailHarness(t, nil, "alice@example.com")
 	acc, base := accs[0], h.clock.Now()
 	h.put(acc, "INBOX", coretest.Msg("bob@example.com", acc.Email, "Plan", "first words", coretest.MessageID("o@x"), at(base, 2)))
+	h.syncNow(acc) // the thread is named by its first mail
 	h.put(acc, "Sent", coretest.Msg(acc.Email, "carol@example.com", "Fwd: Plan", "forward words", coretest.MessageID("f@x"), coretest.Header("References: <o@x>"), at(base, 1)))
 	h.syncNow(acc)
 	h.waitMail("the thread", func() bool { return len(h.items()) == 1 })

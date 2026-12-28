@@ -3,6 +3,7 @@ package testmail
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -88,6 +89,7 @@ type IMAP struct {
 	dropBeforeAppend  atomic.Bool
 	dropAppend        atomic.Bool
 	dropBeforeCopy    atomic.Bool
+	idleDrop          atomic.Pointer[idleDrop]
 	dropCopy          atomic.Bool
 	dropExpunge       atomic.Bool
 	dropLabels        atomic.Int32
@@ -100,6 +102,22 @@ type IMAP struct {
 	validity          map[string]uint32   // UIDVALIDITY added per folder by ResetUIDValidity; guarded by mu
 	gmu               sync.Mutex
 	gm                []*GmailMessage // Gmail mode; guarded by gmu
+}
+
+// Idles reports whether the server offers IDLE (not WithoutIdle).
+func (s *IMAP) Idles() bool { return !s.cfg.noIdle }
+
+// DropIdles closes the connections in IDLE now.
+func (s *IMAP) DropIdles() { s.idleDrop.Swap(newIdleDrop()).cancel() }
+
+type idleDrop struct {
+	ctx    context.Context
+	cancel context.CancelFunc
+}
+
+func newIdleDrop() *idleDrop {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &idleDrop{ctx, cancel}
 }
 
 // Logins is how many LOGIN and AUTHENTICATE commands the server has handled.
@@ -538,6 +556,8 @@ func (s session) Select(mb string, o *imap.SelectOptions) (*imap.SelectData, err
 // Idle polls for updates instead of using the memory backend's tracker, which
 // ignores updates queued before IDLE began; real servers report those at once.
 func (s session) Idle(w *imapserver.UpdateWriter, stop <-chan struct{}) error {
+	drop := s.s.idleDrop.Load()
+	defer context.AfterFunc(drop.ctx, func() { s.conn.Conn.Close() })()
 	t := time.NewTicker(10 * time.Millisecond)
 	defer t.Stop()
 	for {
@@ -585,6 +605,7 @@ func (quietLog) Printf(format string, args ...any) {
 func StartIMAP(t testing.TB, opts ...Option) *IMAP {
 	t.Helper()
 	s := &IMAP{cfg: config{move: true, uidplus: true, copyuid: true}, conn: map[*tconn]struct{}{}}
+	s.idleDrop.Store(newIdleDrop())
 	s.password.Store("secret")
 	for _, o := range opts {
 		o(&s.cfg)

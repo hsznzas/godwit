@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"runtime"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -200,7 +201,7 @@ func TestInboxOnlyContinuesExplicitBackfill(t *testing.T) {
 	rounds := make(chan bool, 64)
 	setFor(t, &afterWorkerSync, func(_ int64, only []backend.FolderRef) {
 		select {
-		case rounds <- len(only) == 1 && only[0] == "INBOX":
+		case rounds <- slices.Contains(only, "INBOX") && !slices.Contains(only, "Archive"):
 		default:
 		}
 	})

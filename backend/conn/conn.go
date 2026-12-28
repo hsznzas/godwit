@@ -142,7 +142,21 @@ func loginErr(ctx context.Context, proto string, e Endpoint, err error) error {
 	if se, ok := errors.AsType[*smtp.SMTPError](err); ok && se.EnhancedCode == (smtp.EnhancedCode{5, 7, 139}) {
 		return fmt.Errorf("%s: %w: %w", proto, ErrSMTPAuthDisabled, backend.ErrAuthFailed)
 	}
+	if ie, ok := errors.AsType[*imap.Error](err); ok && isBusy(ie) {
+		return fmt.Errorf("%s login %s: the server takes no more connections now", proto, e.addr())
+	}
 	return fmt.Errorf("%s: %w", proto, refused(e, err))
+}
+
+// isBusy reports whether the server refused a login for now, whatever the
+// password: too many connections at once, as Gmail says it, or out of order.
+func isBusy(e *imap.Error) bool {
+	switch e.Code {
+	case imap.ResponseCodeLimit, imap.ResponseCodeInUse, imap.ResponseCodeUnavailable:
+		return true
+	}
+	text := strings.ToLower(e.Text)
+	return strings.Contains(text, "too many") && (strings.Contains(text, "connection") || strings.Contains(text, "session"))
 }
 
 // refusal is backend.ErrAuthFailed carrying the server's status reply, with

@@ -284,6 +284,43 @@ func (s *Service) fillThreads(ctx context.Context, items []ThreadSummary, only s
 	return nil
 }
 
+// leftDrafts is the condition on messages alias m that it is a draft just
+// sent, replaced or deleted in another app: gone from Drafts, and hidden in
+// All Mail until a round of every folder sees it gone from there too
+// (mailsync's hideAllMail).
+const leftDrafts = `(EXISTS (SELECT 1 FROM message_locations l JOIN folders f ON f.id = l.folder_id WHERE l.message_id = m.id AND f.role = 'all' AND NOT l.shown AND l.server_ref IS NOT NULL)
+	AND NOT EXISTS (SELECT 1 FROM message_locations l WHERE l.message_id = m.id AND l.shown))`
+
+// accountRoles are the roles of the account's folders that have one.
+func (s *Service) accountRoles(ctx context.Context, accountID int64) (map[int64]string, error) {
+	rows, err := s.db.Query(ctx, "SELECT id, COALESCE(NULLIF(role_override, ''), role) FROM folders WHERE account_id = ? AND (IFNULL(role, '') != '' OR role_override != '')", accountID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]string, len(rows.Values))
+	for _, r := range rows.Values {
+		out[store.Int(r[0])] = store.Str(r[1])
+	}
+	return out, nil
+}
+
+// unsent reports whether m is a draft (MessageSummary.Draft), given the roles
+// of its account's folders. Not every draft in Drafts is marked \Draft: those
+// another program puts there through Gmail are not.
+func unsent(m MessageSummary, roles map[int64]string) bool {
+	placed := false // where a mail is once sent, received or thrown away
+	for _, id := range m.FolderIDs {
+		switch roles[id] {
+		case "drafts":
+			return true
+		case "all", "flagged":
+		default:
+			placed = true
+		}
+	}
+	return !placed && slices.Contains(m.Flags, `\Draft`)
+}
+
 // GetThread returns the thread's messages by date ascending.
 func (s *Service) GetThread(ctx context.Context, id int64) (Thread, error) {
 	sc := s.accessScope(ctx)
@@ -303,11 +340,15 @@ func (s *Service) GetThread(ctx context.Context, id int64) (Thread, error) {
 	if err != nil {
 		return Thread{}, err
 	}
+	roles, err := s.accountRoles(ctx, store.Int(rows.Values[0][2]))
+	if err != nil {
+		return Thread{}, err
+	}
 	keys := map[string]bool{}
 	for _, a := range selves {
 		keys[gomail.AddrKey(a)] = true
 	}
-	ms, err := s.db.Query(ctx, "SELECT "+msgCols+", m.in_reply_to, m.refs, m.reply_to, "+listIDIfReplyTo+" FROM messages m WHERE m.thread_id = ? AND "+notPurgedCond+" AND "+sc.messages("m")+" ORDER BY m.date, m.id", id)
+	ms, err := s.db.Query(ctx, "SELECT "+msgCols+", m.in_reply_to, m.refs, m.reply_to, "+listIDIfReplyTo+" FROM messages m WHERE m.thread_id = ? AND "+notPurgedCond+" AND NOT "+leftDrafts+" AND "+sc.messages("m")+" ORDER BY m.date, m.id", id)
 	if err != nil {
 		return Thread{}, err
 	}
@@ -319,6 +360,7 @@ func (s *Service) GetThread(ctx context.Context, id int64) (Thread, error) {
 		if !m.ListMail && sentID != 0 && slices.Contains(m.FolderIDs, sentID) && !slices.Contains(m.Flags, `\Seen`) {
 			m.Flags = append(m.Flags, `\Seen`)
 		}
+		m.Draft = unsent(m, roles)
 		t.Messages = append(t.Messages, m)
 		// A forward as enqueue sends it. With its subject edited it counts as mail
 		// to answer: the compose window still shows who the reply goes to.

@@ -990,13 +990,12 @@ func (a *App) draft(m core.MessageSummary, acc int64, mode string) {
 	})
 }
 
-// inServerDrafts reports whether m is in a Drafts folder on its server: a
+// inServerDrafts reports whether m is in a Drafts folder on its server, as
+// read with it: the folders the page lists may load later, and until then a
+// draft would look like mail that was sent. It is a
 // draft another app saved, which 编辑草稿 makes a Godwit draft (ADR 0050).
 func (r *reader) inServerDrafts(m core.MessageSummary) bool {
-	return slices.ContainsFunc(m.FolderIDs, func(id int64) bool {
-		f, ok := r.p.folder(id)
-		return ok && f.Role == "drafts"
-	})
+	return m.Draft
 }
 
 // openServerDraft makes message id, another app's draft, a Godwit draft and
@@ -1648,7 +1647,6 @@ func (r *reader) threadPane(next *session) {
 					live.Page(r.viewBand) // a view's status heads the conversation below the header hairline
 					ui.Column().Style(style.Width(style.Fill), style.Gap(th.Space(2))).Children(func() {
 						r.renderMessages()
-						r.ownDraftCards()
 					})
 					live.Page(r.viewWhyLine)
 				})
@@ -2084,6 +2082,7 @@ func (r *reader) starred() bool {
 // or more folded collapses into a card, but a draft never does. A card shows the whole history,
 // under one card that collapses it again, open ones and all. A message the
 // reader folds stays in sight (historyOpen), not taken into the history.
+// The user's own drafts stand among them by when they were last saved.
 func (r *reader) renderMessages() {
 	c := ui.Current()
 	th := ui.Untrack(c.Theme)
@@ -2091,7 +2090,8 @@ func (r *reader) renderMessages() {
 		history bool // a history card: of msgs[i:j], or, when j is 0, the one that collapses the history
 		open    bool // msgs[i] open
 		i, j    int
-		id      int64 // msgs[i]'s
+		id      int64    // msgs[i]'s
+		draft   ownDraft // before msgs[i], or after the last; id 0 for none
 	}
 	// layout is the thread's parts in order, and how many messages before
 	// the newest are its history.
@@ -2108,7 +2108,12 @@ func (r *reader) renderMessages() {
 		if history > 0 && r.historyShown {
 			out = append(out, piece{history: true, i: 0, j: 0})
 		}
+		drafts := r.ownDrafts // oldest first, as msgs
+		before := func(i int) bool { return len(drafts) > 0 && drafts[0].at.Before(r.msgs[i].Date) }
 		for i := 0; i < len(r.msgs); {
+			for before(i) {
+				out, drafts = append(out, piece{draft: drafts[0]}), drafts[1:]
+			}
 			m := r.msgs[i]
 			if r.open[m.ID] {
 				out = append(out, piece{open: true, i: i, id: m.ID})
@@ -2116,7 +2121,7 @@ func (r *reader) renderMessages() {
 				continue
 			}
 			j := i + 1
-			for hidden(i) && j < len(r.msgs) && !r.open[r.msgs[j].ID] && hidden(j) {
+			for hidden(i) && j < len(r.msgs) && !r.open[r.msgs[j].ID] && hidden(j) && !before(j) {
 				j++
 			}
 			if j-i >= 2 {
@@ -2126,9 +2131,15 @@ func (r *reader) renderMessages() {
 			}
 			i = j
 		}
+		for _, d := range drafts {
+			out = append(out, piece{draft: d})
+		}
 		return out, history
 	}
 	keyOf := func(p piece) any {
+		if p.draft.id != 0 {
+			return threadDraft{p.draft.card()}
+		}
 		if p.history {
 			return threadHistory{p.id} // 0: the card that collapses the history
 		}
@@ -2184,6 +2195,11 @@ func (r *reader) renderMessages() {
 				return shown{p, history, !p.history && p.id != 0 && p.i < len(r.msgs) && r.inServerDrafts(r.msgs[p.i])}
 			}, func(s shown) {
 				p := s.p
+				if p.draft.id != 0 {
+					r.revealAt(p.draft.card(), part)
+					r.ownDraftCard(p.draft)
+					return
+				}
 				if p.id == 0 && !p.history || p.i >= len(r.msgs) {
 					return // gone: the part leaves
 				}
@@ -2227,11 +2243,12 @@ func (r *reader) revealAt(id int64, e ui.Element) {
 
 // The keys of a thread's parts (renderMessages): a message, open or folded
 // (one element, so it resizes rather than one form going as the other
-// comes), a history card (by the first message of its run; 0 the one that
+// comes), an own draft's card, a history card (by the first message of its run; 0 the one that
 // collapses the history).
 type (
 	threadPart    struct{ id int64 }
 	threadHistory struct{ first int64 }
+	threadDraft   struct{ card int64 } // ownDraft.card
 )
 
 // historyToggle is a history card: when hidden is non-empty, a stacked-paper

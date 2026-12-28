@@ -421,6 +421,14 @@ func applyFlags(ctx context.Context, db *store.DB, stable bool, accountID int64,
 	// stay in one transaction. A batch that fails leaves the earlier ones
 	// committed: their events go out, and their messages whose location
 	// went are still orphan-checked below, even when ctx ended.
+	if stable && f.role == "drafts" {
+		for i, c := range changes {
+			if c.vanish {
+				changes[i].stmts = append(c.stmts, hideAllMail(c.id))
+				r.draftsLeft = append(r.draftsLeft, c.id)
+			}
+		}
+	}
 	var vanished []int64
 	var werr error
 	for batch := range slices.Chunk(changes, deleteBatch) {

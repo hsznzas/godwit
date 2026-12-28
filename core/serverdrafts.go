@@ -53,8 +53,10 @@ var ErrNotServerDraft = errors.New("the message is not a draft on the server")
 
 // notServerDraft is the condition on messages alias m that it is not the
 // server copy of a draft (its Message-ID or local row a server_drafts row's).
+// In Sent it is the mail another app made of that copy, Message-ID kept.
 const notServerDraft = `NOT EXISTS (SELECT 1 FROM server_drafts sd WHERE sd.account_id = m.account_id
-	AND (sd.message_id = m.id OR sd.message_id_hdr != '' AND sd.message_id_hdr = m.message_id))`
+	AND (sd.message_id = m.id OR sd.message_id_hdr != '' AND sd.message_id_hdr = m.message_id)
+	AND NOT EXISTS (SELECT 1 FROM message_locations sl JOIN folders sf ON sf.id = sl.folder_id WHERE sl.message_id = m.id AND COALESCE(NULLIF(sf.role_override, ''), sf.role) = 'sent' AND sl.shown))`
 
 // serverCopyHere is the condition on server_drafts alias sd that local
 // storage holds its copy at a server location in the folder it was stored in.
@@ -445,9 +447,13 @@ func (s *Service) removeCopy(ctx context.Context, recv backend.Receiver, acc Acc
 // app changed the draft (its new message carries the draft's
 // DraftIDHeader) or removed it (sent or deleted it). Last writer wins, and
 // the other version is kept as a draft of its own (serverDraftConflict).
-// A removed copy's draft stays, and is stored again only once it changes.
+// A removed copy's draft stays, and is stored again only once it changes,
+// but for one nothing is lost with (letGoSettled).
 func (s *Service) checkServerCopies(ctx context.Context, recv backend.Receiver, acc Account) error {
 	if _, err := s.db.Execute(ctx, "UPDATE server_drafts AS sd SET seen = 1 WHERE sd.account_id = ? AND sd.state = 'stored' AND sd.seen = 0 AND "+serverCopyHere, acc.ID); err != nil {
+		return err
+	}
+	if _, err := s.letGoSettled(ctx, acc.ID); err != nil {
 		return err
 	}
 	// A queued draft is read-only: settled once it is taken back, or let go once sent.
@@ -569,15 +575,15 @@ func (s *Service) serverDraftConflict(ctx context.Context, recv backend.Receiver
 	kind := "local_newer"
 	sdStmts := []sqlite.Statement{
 		{SQL: "UPDATE server_drafts SET state = 'removed' WHERE id = ?", Args: []any{sd.id}},
-		{SQL: `INSERT INTO server_drafts(account_id, draft_id, token, message_id_hdr, message_id, revision, folder, server_ref, state, seen, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'stored', 1, ?)`,
+		{SQL: `INSERT INTO server_drafts(account_id, draft_id, token, message_id_hdr, message_id, revision, folder, server_ref, state, seen, adopted, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'stored', 1, 1, ?)`,
 			Args: []any{acc.ID, d.ID, sd.token, f.mid, nullID(f.messageID), int64(0), sd.folder, f.ref, s.clk().Now().Unix()}},
 	}
 	if serverWins {
 		kind = "server_newer"
 		sdStmts[1] = sqlite.Statement{
-			SQL: `INSERT INTO server_drafts(account_id, draft_id, token, message_id_hdr, message_id, revision, folder, server_ref, state, seen, created_at)
-				VALUES (?, ?, ?, ?, ?, (SELECT revision FROM drafts WHERE id = ?), ?, ?, 'stored', 1, ?)`,
+			SQL: `INSERT INTO server_drafts(account_id, draft_id, token, message_id_hdr, message_id, revision, folder, server_ref, state, seen, adopted, created_at)
+				VALUES (?, ?, ?, ?, ?, (SELECT revision FROM drafts WHERE id = ?), ?, ?, 'stored', 1, 1, ?)`,
 			Args: []any{acc.ID, d.ID, sd.token, f.mid, nullID(f.messageID), d.ID, sd.folder, f.ref, s.clk().Now().Unix()},
 		}
 		// Fail fast if the draft is queued before staging files or copying a backup.
@@ -955,9 +961,11 @@ func (s *Service) OpenServerDraft(ctx context.Context, messageID int64) (int64, 
 	if id, err := s.serverDraftOf(ctx, accountID, messageID, mid); id != 0 || err != nil {
 		return id, err
 	}
-	raw, err := s.GetRawMessage(ctx, messageID)
-	if err != nil {
-		return 0, err
+	raw := s.draftOriginal(accountID, location(string(folder), ref))
+	if raw == nil {
+		if raw, err = s.GetRawMessage(ctx, messageID); err != nil {
+			return 0, err
+		}
 	}
 	s.serverDraftMu.Lock()
 	defer s.serverDraftMu.Unlock()
@@ -974,8 +982,8 @@ func (s *Service) OpenServerDraft(ctx context.Context, messageID int64) (int64, 
 	}
 	token, err := s.draftToken(ctx, d.ID)
 	if err == nil {
-		_, err = s.db.Execute(ctx, `INSERT INTO server_drafts(account_id, draft_id, token, message_id_hdr, message_id, revision, folder, server_ref, state, seen, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'stored', 1, ?)`, accountID, d.ID, token, mid, messageID, d.Revision, string(folder), ref, s.clk().Now().Unix())
+		_, err = s.db.Execute(ctx, `INSERT INTO server_drafts(account_id, draft_id, token, message_id_hdr, message_id, revision, folder, server_ref, state, seen, adopted, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'stored', 1, 1, ?)`, accountID, d.ID, token, mid, messageID, d.Revision, string(folder), ref, s.clk().Now().Unix())
 	}
 	if err != nil {
 		return 0, errors.Join(err, s.deleteDraft(context.WithoutCancel(ctx), d.ID))

@@ -316,7 +316,13 @@ func (s *Service) runWorker(ctx context.Context, id int64, w *worker) {
 		}
 		if s.inboxRounds.Load() && !full {
 			if refs := s.inboxOnly(ctx, id); len(refs) > 0 {
-				only = refs
+				// What the user sent or drafted elsewhere still comes: as it
+				// changes, and in the round that starts their watch anew.
+				own, _ := s.ownFolders(ctx, id)
+				if only != nil {
+					own = onlyOf(only, own)
+				}
+				only = append(refs, own...)
 				fullBy = time.Now().Add(idleMax) // a full round waits for the window
 			}
 		}
@@ -482,6 +488,8 @@ type accountWatch struct {
 	stop     context.CancelFunc
 	updates  chan struct{}
 	watched  chan error
+	own      sync.WaitGroup // Service.watchOwn's, beside the Watch session
+	watchOwn func() bool    // starts them, while the account's folders are not known yet
 	mu       sync.Mutex
 	seen     []backend.FolderRef
 	anywhere bool
@@ -500,12 +508,14 @@ func (aw *accountWatch) reset() {
 
 func (aw *accountWatch) close() {
 	if !aw.active {
+		aw.own.Wait() // detach has stopped them
 		return
 	}
 	aw.stop()
 	aw.release()
 	<-aw.watched
 	aw.detach()
+	aw.own.Wait()
 }
 
 // detach clears an active Watch whose goroutine has already exited.
@@ -517,7 +527,7 @@ func (aw *accountWatch) detach() {
 	if aw.release != nil {
 		aw.release()
 	}
-	aw.release, aw.stop = nil, nil
+	aw.release, aw.stop, aw.watchOwn = nil, nil, nil
 	aw.updates, aw.watched = nil, nil
 	aw.seen, aw.anywhere = nil, false
 	aw.expires = time.Time{}
@@ -575,34 +585,40 @@ func (aw *accountWatch) start(ctx context.Context, s *Service, id int64, fullBy 
 	wctx, stop := context.WithCancel(ctx)
 	aw.release, aw.stop, aw.updates, aw.watched = release, stop, updates, watched
 	aw.seen, aw.anywhere = nil, false
-	go func() {
-		watched <- recv.Watch(wctx, func(fs []backend.FolderRef) {
-			aw.mu.Lock()
-			aw.anywhere = aw.anywhere || len(fs) == 0
-			for _, f := range fs {
-				if !slices.Contains(aw.seen, f) {
-					aw.seen = append(aw.seen, f)
-				}
+	wake := func(fs []backend.FolderRef) {
+		aw.mu.Lock()
+		defer aw.mu.Unlock()
+		if wctx.Err() != nil {
+			return // a session on its way out: the next one wakes for what it missed
+		}
+		aw.anywhere = aw.anywhere || len(fs) == 0
+		for _, f := range fs {
+			if !slices.Contains(aw.seen, f) {
+				aw.seen = append(aw.seen, f)
 			}
-			select { // under mu, so touched drains it with what it marks
-			case updates <- struct{}{}:
-			default:
-			}
-			aw.mu.Unlock()
-		})
-	}()
+		}
+		select { // under mu, so touched drains it with what it marks
+		case updates <- struct{}{}:
+		default:
+		}
+	}
+	go func() { watched <- recv.Watch(wctx, wake) }()
 	// Watch wakes once as it starts watching; one that cannot push, or fails
 	// before it starts, returns, and the account is polled as often as its
 	// backend declares. A refused sign-in is the round's failure.
 	select {
 	case <-updates:
-		aw.touched() // the first wake is for what changed before: this round syncs it
 		aw.active = true
 		exp := time.Now().Add(watchMaxAge)
 		if !fullBy.IsZero() && fullBy.Before(exp) {
 			exp = fullBy
 		}
 		aw.expires = exp
+		aw.watchOwn = func() bool { return s.watchOwn(wctx, id, &aw.own, wake) }
+		if aw.watchOwn() {
+			aw.watchOwn = nil
+		}
+		aw.touched() // the first wakes are for what changed before: this round syncs it
 		return 0, nil
 	case err := <-watched:
 		stop()
@@ -678,6 +694,9 @@ func (s *Service) syncRound(ctx context.Context, id int64, aw *accountWatch, wak
 	if afterWorkerSync != nil {
 		afterWorkerSync(id, only)
 	}
+	if aw.watchOwn != nil && aw.watchOwn() { // the round above, the account's first, stored its folders
+		aw.watchOwn = nil
+	}
 	if poll == 0 {
 		start := time.Now()
 		waitUntil := fullBy
@@ -688,7 +707,11 @@ func (s *Service) syncRound(ctx context.Context, id int64, aw *accountWatch, wak
 		defer t.Stop()
 		select {
 		case <-aw.updates:
-			return time.Since(start) < chatterWithin, aw.touched(), nil
+			changed := aw.touched()
+			own, _ := s.ownFolders(ctx, id)
+			// watchOwn paces its own: mail sent does not hold up mail that comes.
+			chatter := changed == nil || len(onlyOf(changed, own)) < len(changed)
+			return chatter && time.Since(start) < chatterWithin, changed, nil
 		case err := <-aw.watched:
 			aw.detach()
 			return false, nil, s.workerFailed(ctx, id, err)

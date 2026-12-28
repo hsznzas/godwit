@@ -688,12 +688,24 @@ func (s *Service) cleanOrphans(ctx context.Context) error {
 			keep[p] = true
 		}
 	}
+	accs, err := s.db.Query(ctx, "SELECT id FROM accounts")
+	if err != nil {
+		return err
+	}
+	originals := map[string]bool{}
+	for _, r := range accs.Values {
+		dir, err := filepath.Abs(s.originalsDir(store.Int(r[0])))
+		if err != nil {
+			return err
+		}
+		originals[dir] = true
+	}
 	imagesDir, guardDir := filepath.Join(dataDir, "cache", "images"), filepath.Join(dataDir, "cache", "guard")
 	for _, sub := range []string{"cache", "drafts", "outbox"} {
 		err := store.CleanOrphans(filepath.Join(dataDir, sub), func(p string) bool {
 			p, err := filepath.Abs(p)
-			// the image cache and 识别模型 own their files
-			return err != nil || keep[p] || strings.HasPrefix(p, imagesDir+string(filepath.Separator)) || strings.HasPrefix(p, guardDir+string(filepath.Separator))
+			// the image cache, 识别模型 and keepDraftOriginals own their files
+			return err != nil || keep[p] || strings.HasPrefix(p, imagesDir+string(filepath.Separator)) || strings.HasPrefix(p, guardDir+string(filepath.Separator)) || originals[filepath.Dir(p)]
 		})
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
@@ -968,6 +980,13 @@ var (
 // login also marks the account reauth_required. release closes the session
 // and must be called; cancelling ctx aborts blocked reads.
 func (s *Service) dialAccount(ctx context.Context, accountID int64) (recv backend.Receiver, release func(), err error) {
+	return s.dial(ctx, accountID, false)
+}
+
+// dial is dialAccount. A refusal of an extra connection leaves the account's
+// status alone: a server says NO to one too many as it does to a wrong
+// password, and the account's own rounds find out which it was.
+func (s *Service) dial(ctx context.Context, accountID int64, extra bool) (recv backend.Receiver, release func(), err error) {
 	acc, err := s.account(ctx, accountID)
 	if err != nil {
 		return nil, nil, err
@@ -995,6 +1014,9 @@ func (s *Service) dialAccount(ctx context.Context, accountID int64) (recv backen
 		if errors.Is(err, backend.ErrAuthFailed) {
 			if reply := conn.RefusalReply(err); reply != "" { // why, for an error report; the error drops it
 				slog.Info("the server refused the login", "account", accountID, "host", acc.Receiving.Host, "reply", reply)
+			}
+			if extra {
+				return nil, nil, err
 			}
 			// Only while the account still receives as dialed: one that moved to
 			// Graph meanwhile (SwitchToGraph) is not refused by its old server.
@@ -1128,6 +1150,12 @@ func (s *Service) syncAccount(ctx context.Context, accountID int64, explicit boo
 			return ctx.Err()
 		}
 		slog.Warn("server drafts not synced", "account", accountID, "err", err)
+	}
+	if err := s.keepDraftOriginals(ctx, recv, accountID); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		slog.Warn("drafts not read ahead", "account", accountID, "err", err)
 	}
 	if useSMTP && smtpErr == nil && !folders {
 		smtpErr = s.processOutbox(ctx, recv, accountID, explicit)

@@ -1327,6 +1327,13 @@ var Migrations = [][]string{{
 		PRIMARY KEY (calendar_id, event_id)
 	) WITHOUT ROWID`,
 	`CREATE INDEX calendar_events_start ON calendar_events(all_day, start_at)`,
+}, {
+	// adopted: the copy is another app's message, whose text the draft had at
+	// revision. message_id says so only until the sync drops the message.
+	// gone_at: when a sync first found the copy gone, 0 while it is there.
+	`ALTER TABLE server_drafts ADD COLUMN adopted INTEGER NOT NULL DEFAULT 0`,
+	`ALTER TABLE server_drafts ADD COLUMN gone_at INTEGER NOT NULL DEFAULT 0`,
+	`UPDATE server_drafts SET adopted = message_id IS NOT NULL, gone_at = CASE state WHEN 'gone' THEN created_at ELSE 0 END`,
 }}
 
 // HistoryRowsVersion is the schema version that keeps a conversation's

@@ -67,6 +67,9 @@ func newWorkerEnv(t *testing.T, opts ...testmail.Option) (*workerEnv, <-chan eve
 	e := &workerEnv{sendEnv: &sendEnv{syncEnv: &syncEnv{s: s, im: im, acc: acc, dir: dir}, smtp: in, clock: clock},
 		parked: parked, lockWait: lockWait}
 	waitEvent(t, ch, events.SyncFinished, 5*time.Second)
+	if im.Idles() { // the first round found the folders watchOwn watches: its first wake brings one more
+		waitEvent(t, ch, events.SyncFinished, 5*time.Second)
+	}
 	return e, ch
 }
 
@@ -783,8 +786,9 @@ func TestWorkerIMAPPollingClosesWatch(t *testing.T) {
 	set(15)
 	base := e.im.Logins()
 	set(0)
-	// A lingering Watch would be reused: only the sync's login.
-	assert.Equal(t, int64(2), e.im.Logins()-base, "Automatic should dial a new Watch and sync")
+	// A lingering Watch would be reused: only the sync's login. INBOX's and
+	// Sent's are two.
+	assert.Equal(t, int64(3), e.im.Logins()-base, "Automatic should dial new watches and sync")
 	e.put(t, "INBOX", msg("pushed@x"))
 	waitEvent(t, ch, events.MessageReceived, 5*time.Second)
 }
@@ -832,6 +836,7 @@ func TestRedialWorkerForcesFullRound(t *testing.T) {
 	})
 	e, ch := newWorkerEnv(t)
 	<-synced // initial full round
+	<-synced // and that of the first wake of the watch on Sent
 	e.put(t, "Archive", msg("arch-after-redial@x"))
 	e.s.redialWorker(e.acc.ID)
 	select {
@@ -876,12 +881,12 @@ func TestSetSettingsProxyChangeRedialsWorkers(t *testing.T) {
 	time.Sleep(150 * time.Millisecond)
 	assert.Equal(t, baseLogins, e.im.Logins(), "unrelated setting should not redial Watch")
 
-	// Proxy setting change drops Watch and redials (1 Watch login + 1 sync login).
+	// Proxy setting change drops Watch and redials (1 Watch login + 1 for Sent + 1 sync login).
 	st.ProxyMode = ProxyOff
 	_, err = e.s.SetSettings(bg, st)
 	require.NoError(t, err)
 	waitEvent(t, ch, events.SyncFinished, 5*time.Second)
-	assert.Equal(t, int64(2), e.im.Logins()-baseLogins, "proxy change should redial Watch and run a sync")
+	assert.Equal(t, int64(3), e.im.Logins()-baseLogins, "proxy change should redial Watch and run a sync")
 }
 
 // An active Watch session expires after watchMaxAge even when idleMax is longer,
@@ -955,6 +960,7 @@ func TestWorkerIdleMaxDoesNotDoubleSyncOnWatchExpiry(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("initial sync did not complete")
 	}
+	<-times // and that of the first wake of the watch on Sent
 	baseLogins := e.im.Logins()
 
 	var t1, t2 time.Time

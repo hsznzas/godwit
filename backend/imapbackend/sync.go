@@ -73,7 +73,9 @@ type syncer struct {
 	page       int
 	budget     int // range backfill pages left this round
 	more       bool
-	vaulted    int // messages fetchImport left out as account sync's
+	vaulted    int  // messages fetchImport left out as account sync's
+	taken      int  // messages fetchImport found, less those it could not report yet
+	drafts     bool // the account has a Drafts folder
 }
 
 // heldLocal is a sync's backend.Local, each call local work for its watchdog.
@@ -103,8 +105,7 @@ func (l heldLocal) Lost(ctx context.Context) ([]string, error) {
 }
 
 // Sync runs one sync round: the folder list, then each folder's new mail,
-// backfill and flags reconciliation (RoleInbox first on non-Gmail accounts,
-// then the rest in LIST order). When the server advertises CONDSTORE,
+// backfill and flags reconciliation (in backend.SyncOrder). When the server advertises CONDSTORE,
 // unchanged folders are skipped via LIST-STATUS or STATUS and flag-only
 // changes use CHANGEDSINCE instead of a full FolderSnapshot (unless
 // FolderState.SnapshotNeeded requests one). A folder the server refuses is
@@ -147,7 +148,7 @@ func (r *Receiver) Sync(ctx context.Context, req backend.SyncRequest, commit fun
 				continue
 			}
 			seen[ref] = true
-			var role backend.Role
+			role := req.Roles[ref]
 			if strings.EqualFold(string(ref), "INBOX") {
 				role = backend.RoleInbox
 			}
@@ -174,20 +175,9 @@ func (r *Receiver) Sync(ctx context.Context, req backend.SyncRequest, commit fun
 		if err := s.identify(ctx, folders); err != nil {
 			return false, err
 		}
-	} else {
-		// Sync the inbox before other folders so new inbox arrivals appear
-		// immediately instead of waiting behind every other folder.
-		slices.SortStableFunc(folders, func(a, b *folder) int {
-			ai, bi := a.role == backend.RoleInbox, b.role == backend.RoleInbox
-			if ai == bi {
-				return 0
-			}
-			if ai {
-				return -1
-			}
-			return 1
-		})
 	}
+	s.drafts = slices.ContainsFunc(folders, func(f *folder) bool { return f.role == backend.RoleDrafts })
+	folders = inOrder(folders)
 	var refused error
 	if req.Only != nil {
 		folders = slices.DeleteFunc(folders, func(f *folder) bool { return !slices.Contains(req.Only, f.fref()) })
@@ -212,6 +202,23 @@ func (r *Receiver) Sync(ctx context.Context, req backend.SyncRequest, commit fun
 		return s.more, s.keepInAllMail(ctx, folders)
 	}
 	return s.more, nil
+}
+
+// inOrder is folders as backend.SyncOrder takes them: the inbox first, for
+// arrivals not to wait behind every other folder, and Drafts before Gmail's
+// All Mail, which has every draft too: known only from there, one looks like
+// mail the user sent.
+func inOrder(folders []*folder) []*folder {
+	byRef, roles := make(map[backend.FolderRef]*folder, len(folders)), make(map[backend.FolderRef]backend.Role, len(folders))
+	refs := make([]backend.FolderRef, len(folders))
+	for i, f := range folders {
+		refs[i], byRef[f.fref()], roles[f.fref()] = f.fref(), f, f.role
+	}
+	out := make([]*folder, len(refs))
+	for i, ref := range backend.SyncOrder(refs, roles) {
+		out[i] = byRef[ref]
+	}
+	return out
 }
 
 func allKnown(only []backend.FolderRef, known map[backend.FolderRef]backend.FolderState) bool {
@@ -375,8 +382,13 @@ func (s *syncer) folder(ctx context.Context, f *folder) error {
 	if err := s.backfill(ctx, f, sel.NumMessages); err != nil {
 		return err
 	}
-	if !f.snapshotNeeded && s.condstore && prevSynced && f.validity == prevValidity && prevModseq != 0 && sel.HighestModSeq >= prevModseq && added == 0 && uint32(sel.UIDNext) == prevUIDNext && sel.NumMessages == prevCount {
-		if sel.HighestModSeq == prevModseq {
+	// With as many messages as before and those added, none was expunged, nor
+	// left out by a FETCH: only
+	// flags may have changed, and those are asked for by MODSEQ. A snapshot
+	// reads the flags of the whole folder, tens of thousands in All Mail.
+	if !f.snapshotNeeded && s.condstore && prevSynced && f.validity == prevValidity && prevModseq != 0 && sel.HighestModSeq >= prevModseq && sel.NumMessages == prevCount+uint32(added) &&
+		(added > 0 || uint32(sel.UIDNext) == prevUIDNext) {
+		if sel.HighestModSeq == prevModseq && added == 0 {
 			return s.saveCondStore(f, sel)
 		}
 		return s.changedSince(ctx, f, prevModseq, sel)
@@ -494,12 +506,13 @@ func (s *syncer) fetchNew(ctx context.Context, f *folder, sel *imap.SelectData) 
 	}
 	uids := slices.DeleteFunc(found.AllUIDs(), func(u imap.UID) bool { return uint32(u) <= f.last }) // "n:*" includes n when nothing is new
 	slices.Sort(uids)
+	taken := s.taken
 	for page := range slices.Chunk(uids, s.page) {
 		if err := s.importAbove(ctx, f, imap.UIDSetNum(page...), backfill, false); err != nil {
-			return len(uids), err
+			return s.taken - taken, err
 		}
 	}
-	return len(uids), s.advance(f, f.last, nil)
+	return s.taken - taken, s.advance(f, f.last, nil)
 }
 
 // advance records a completed fetchNew, with changes: the cursor and synced in one page.
@@ -594,6 +607,7 @@ func (s *syncer) fetchImport(ctx context.Context, f *folder, set imap.NumSet, ba
 	if msgs, err = s.c.Fetch(set, opts).Collect(); err != nil {
 		return nil, 0, nil, err
 	}
+	s.taken += len(msgs)
 	for _, m := range msgs {
 		top = max(top, uint32(m.UID))
 	}
@@ -636,6 +650,8 @@ func (s *syncer) fetchImport(ctx context.Context, f *folder, set imap.NumSet, ba
 		case m.GmailMsgID != 0 && known[gmailID(m)]:
 			located = append(located, backend.MessageAppeared{Location: backend.Location{Folder: f.fref(), Ref: f.ref(uint32(m.UID)), ServerID: gmailID(m)},
 				Flags: s.syncFlags(m.Flags), Backfill: backfill})
+		case s.drafts && f.role != backend.RoleDrafts && draftLabelled(m):
+			s.taken-- // written since Drafts was synced: it comes from there first, and here next round
 		default:
 			rest = append(rest, m.UID)
 		}
@@ -644,7 +660,15 @@ func (s *syncer) fetchImport(ctx context.Context, f *folder, set imap.NumSet, ba
 		return nil, top, located, nil
 	}
 	msgs, err = s.c.Fetch(imap.UIDSetNum(rest...), s.importItems()).Collect()
+	s.taken -= len(rest) - len(msgs)
 	return msgs, top, located, err
+}
+
+// draftLabelled reports whether Gmail has m in Drafts.
+func draftLabelled(m *imapclient.FetchMessageBuffer) bool {
+	return slices.ContainsFunc(m.GmailLabels, func(l string) bool {
+		return strings.EqualFold(l, `\Draft`) || strings.EqualFold(l, `\Drafts`)
+	})
 }
 
 // gmailID is m's X-GM-MSGID as a ServerID: decimal text, "" when not fetched.
@@ -1080,7 +1104,7 @@ func single(s imap.NumSet) uint32 {
 // the newest server UIDs up to the last UID that local storage lacks.
 func (s *syncer) older(ctx context.Context) (more bool, err error) {
 	for _, ref := range s.req.Only {
-		f := newFolder(string(ref), "", s.req.Folders[ref])
+		f := newFolder(string(ref), s.req.Roles[ref], s.req.Folders[ref])
 		m, err := s.olderIn(ctx, f)
 		if err != nil {
 			return false, err

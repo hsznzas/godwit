@@ -52,6 +52,9 @@ type MessageSummary struct {
 	// HasUnsubscribe is true when the message is not in junk or a local archive
 	// and its stored List-Unsubscribe header holds a valid https, http, or mailto URI.
 	HasUnsubscribe bool `json:",omitempty"`
+	// Draft: it is an unsent draft, in the account's Drafts folder or marked so
+	// and in no other. GetThread sets it.
+	Draft bool `json:",omitempty"`
 	// HasDraft is set by ListMessages: a draft waits in its conversation.
 	HasDraft bool `json:",omitempty"`
 }

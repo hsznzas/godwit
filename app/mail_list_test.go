@@ -1300,6 +1300,7 @@ func TestThreadMenuBlocksCorrespondentAfterOwnReply(t *testing.T) {
 	acc := accs[0]
 	h.put(acc, "INBOX", coretest.Msg("bob@example.com", acc.Email, "Plan", "question",
 		coretest.MessageID("a@x"), at(h.clock.Now(), 1)))
+	h.syncNow(acc) // the thread is named by its first mail
 	h.put(acc, "Sent", coretest.Msg(acc.Email, "bob@example.com", "Re: Plan", "answer",
 		coretest.InReplyTo("a@x"), at(h.clock.Now(), 2)))
 	h.syncNow(acc)

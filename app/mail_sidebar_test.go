@@ -393,6 +393,7 @@ func TestMailDragThreadKeepsSentReplyInSent(t *testing.T) {
 	base := h.clock.Now()
 	h.put(acc, "INBOX", coretest.Msg("bob@example.com", acc.Email, "ThreadSubj", "hi",
 		coretest.MessageID("<m1@example.com>"), at(base, 2)))
+	h.syncNow(acc) // the thread is named by its first mail
 	h.put(acc, "Sent", coretest.Msg(acc.Email, "bob@example.com", "Re: ThreadSubj", "reply",
 		coretest.MessageID("<m2@example.com>"), coretest.InReplyTo("<m1@example.com>"), at(base, 1)))
 	h.syncNow(acc)
@@ -509,6 +510,7 @@ func TestMailDragStarredThreadKeepsSentReplyInSent(t *testing.T) {
 	base := h.clock.Now()
 	h.put(acc, "INBOX", coretest.Msg("bob@example.com", acc.Email, "StarThread", "hi",
 		coretest.MessageID("<sm1@example.com>"), at(base, 2)))
+	h.syncNow(acc) // the thread is named by its first mail
 	h.put(acc, "Sent", coretest.Msg(acc.Email, "bob@example.com", "Re: StarThread", "reply",
 		coretest.MessageID("<sm2@example.com>"), coretest.InReplyTo("<sm1@example.com>"), at(base, 1)))
 	h.syncNow(acc)

@@ -55,6 +55,17 @@ func settle(msg int64) []sqlite.Statement {
 	}
 }
 
+// hideAllMail hides message msg, just gone from Drafts, where All Mail alone
+// has it: sent or replaced by an edit, it leaves there too, and until a round
+// sees that it would look like mail the user sent. What is still there at the
+// end of a full round shows again (reshow).
+func hideAllMail(msg int64) sqlite.Statement {
+	return sqlite.Statement{SQL: `UPDATE message_locations SET shown = 0 WHERE message_id = ?1
+		AND folder_id IN (SELECT id FROM folders WHERE role = 'all')
+		AND NOT EXISTS (SELECT 1 FROM message_locations o JOIN folders f ON f.id = o.folder_id
+			WHERE o.message_id = ?1 AND o.shown AND f.role IS NOT 'all')`, Args: []any{msg}}
+}
+
 // locate returns the statements that give message msg the server location
 // (folder, ref); its other folders keep theirs.
 func locate(msg, folder int64, ref string) []sqlite.Statement {

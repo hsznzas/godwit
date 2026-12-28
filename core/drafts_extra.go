@@ -360,14 +360,8 @@ func (s *Service) DeleteDraftIfEmpty(ctx context.Context, id, revision int64) (d
 	if err := s.checkWritable(ctx, id); err != nil {
 		return false, err
 	}
-	busy, err := s.db.Query(ctx, `SELECT 1 FROM conversations c JOIN runs r ON r.conversation_id = c.id
-		WHERE c.draft_id = ? AND (r.state IN ('running', 'interrupted', 'resuming')
-		OR EXISTS (SELECT 1 FROM approvals a WHERE a.run_id = r.id AND a.state = 'pending')) LIMIT 1`, id)
-	if err != nil {
+	if busy, err := s.draftInUse(ctx, id); err != nil || busy {
 		return false, err
-	}
-	if len(busy.Values) > 0 {
-		return false, nil
 	}
 	ed, quote, _ := mail.SplitDraft(d.HTML)
 	if d.Revision != revision || !d.ScheduledFor.IsZero() || strings.TrimSpace(mail.HTMLToText(ed)) != "" { // TrimSpace trims U+00A0 too
@@ -416,4 +410,13 @@ func (s *Service) AddAttachmentAt(ctx context.Context, draftID, revision int64, 
 // draft (else ErrStaleDraft, nothing removed); it returns the new revision.
 func (s *Service) RemoveAttachmentAt(ctx context.Context, draftID, attachmentID, revision int64) (int64, error) {
 	return s.removeAttachment(ctx, draftID, attachmentID, max(revision, 0))
+}
+
+// draftInUse reports whether Wit is working on draft id: an assist run
+// active, or an approval pending.
+func (s *Service) draftInUse(ctx context.Context, id int64) (bool, error) {
+	rows, err := s.db.Query(ctx, `SELECT 1 FROM conversations c JOIN runs r ON r.conversation_id = c.id
+		WHERE c.draft_id = ? AND (r.state IN ('running', 'interrupted', 'resuming')
+		OR EXISTS (SELECT 1 FROM approvals a WHERE a.run_id = r.id AND a.state = 'pending')) LIMIT 1`, id)
+	return err == nil && len(rows.Values) > 0, err
 }

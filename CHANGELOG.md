@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.51.0 (2026-12-29)
+
+
+### Features
+
+* **sync:** an email sent or a draft saved in another app shows within seconds, also while Godwit is in the background (accounts read over IMAP, Gmail among them; Outlook accounts as before)
+* **drafts:** Edit draft opens a draft at once: drafts kept on the server are downloaded ahead (not for Outlook, which changes a draft in place)
+* **drafts:** one Drafts list, newest first, wherever each draft is kept; in a conversation, your drafts stand in time order among the emails
+
+### Bug Fixes
+
+* **drafts:** a draft no longer looks like a sent email for a moment before its mark appears
+* **drafts:** a draft sent from another app leaves Godwit, and the email it became shows; a draft you changed in Godwit since stays, beside the email
+
 ## 1.50.1 (2026-12-27)
 
 

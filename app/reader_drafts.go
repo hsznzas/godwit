@@ -155,16 +155,8 @@ func (p *mailPage) discardedDraft(m core.MessageSummary) bool {
 	})
 }
 
-// ownDraftCards are the user's own drafts after the thread's messages, where
-// the reply will come. A click opens one in its compose window.
-func (r *reader) ownDraftCards() {
-	live.On(func() string { return fmt.Sprint(r.ownDrafts, r.p.a.readerMaxWidth()) }, func(string) {
-		for _, d := range r.ownDrafts {
-			r.ownDraftCard(d)
-		}
-	})
-}
-
+// ownDraftCard is one of the user's own drafts among the thread's messages. A
+// click opens it in its compose window.
 func (r *reader) ownDraftCard(d ownDraft) {
 	c := ui.Current()
 	t, th := theme.Of(), ui.Untrack(c.Theme)
@@ -172,9 +164,7 @@ func (r *reader) ownDraftCard(d ownDraft) {
 	if d.server {
 		open, discard = func() { r.p.a.openServerDraft(d.id) }, func() { r.p.discardOnServer(d.id, d.folder) }
 	}
-	box := r.column()
-	r.revealAt(d.card(), box)
-	box.Children(func() {
+	r.column().Children(func() {
 		paperButton(open).Style(s.AlignSelf(s.Stretch), s.Height(th.Space(11)), s.Gap(th.Space(2.5)), s.Padding(0, th.Space(3)), draftEdge(t)).
 			ContextMenu(func(m *ui.Menu) {
 				m.Item(i18n.T("reader.edit_draft")).OnClick(live.H(open))

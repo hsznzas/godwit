@@ -70,8 +70,10 @@ type result struct {
 	received, threads, changed, changedThreads []int64
 	inboxArrivals                              map[int64]bool // inbox-role folders with new arrivals awaiting early publish
 	orphans                                    []int64        // messages of a stable identity that lost a server location, for the round's end
-	expunged                                   []int64        // of them, gone from Trash or Spam: Gmail deleted them for good
-	conflicts                                  []string
+	// draftsLeft: messages that left Drafts this round, on a stable-identity account.
+	draftsLeft []int64
+	expunged   []int64 // of them, gone from Trash or Spam: Gmail deleted them for good
+	conflicts  []string
 	// inboxOnly: the account's server has only an inbox (InboxOnly), so a
 	// location gone from it only loses its server_ref; originals keeps the
 	// originals of its mail, when the caller gave one.
@@ -204,8 +206,13 @@ func run(ctx context.Context, db *store.DB, recv backend.Receiver, accountID int
 		return more, err
 	}
 	complete = true
-	if err != nil || only != nil { // a skipped folder may yet hold a membership, a claim or a stale location
+	if err != nil {
 		return more, err
+	}
+	if only != nil { // a skipped folder may yet hold a membership, a claim or a stale location
+		// But a draft that left Drafts would look like mail the user sent until
+		// a full round. One a skipped folder holds, Trash say, comes again from there.
+		return more, dropOrphans(ctx, db, accountID, r.draftsLeft, false, s.stable, s.allMail, &r)
 	}
 	if r.inboxOnly { // what is no longer anywhere on the server stays, unless deleted for good
 		purged, _, err := doomed(ctx, db, "account_id = ? AND EXISTS (SELECT 1 FROM ops WHERE message_id = messages.id AND kind = 'purge' AND state = 'done')", accountID)

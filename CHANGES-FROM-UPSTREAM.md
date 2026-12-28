@@ -28,3 +28,6 @@ This is a modified copy of [Godwit](https://github.com/godwit-email/godwit)
   one account's, and never changes them. See `docs/adr/0073-calendars.md`.
 - Labels on list rows are icons beside the account's name; a conversation with a
   draft has an orange mark, and New Drafts filters the inbox by it.
+- On IMAP accounts, Sent and Drafts are watched beside the inbox, so what
+  another app sends or drafts shows within seconds; drafts on the server are
+  read ahead and open at once, and stand with Godwit's own in one list.

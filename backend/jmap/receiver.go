@@ -788,6 +788,11 @@ func (r *Receiver) Apply(ctx context.Context, op backend.Op) (backend.Result, er
 			return backend.Result{Outcome: backend.Failed, Reason: backend.Cancelled}, nil
 		}
 		at, destroy = op.At, true
+		// Its id stays as it changes mailboxes: a draft sent meanwhile is the
+		// mail in Sent, which must not go with the draft.
+		if err := r.heldIn(ctx, at); err != nil {
+			return backend.Result{}, err
+		}
 	case backend.Copy:
 		return backend.Result{Outcome: backend.Unsupported, Reason: reasonNoCopy}, nil
 	case backend.Append:
@@ -821,6 +826,24 @@ func (r *Receiver) Apply(ctx context.Context, op backend.Op) (backend.Result, er
 		return backend.Result{Outcome: backend.Done, Ref: at.Ref}, nil
 	}
 	return backend.Result{Outcome: backend.Done}, nil
+}
+
+// heldIn returns ErrNotFound when the email at at is no longer in its folder.
+func (r *Receiver) heldIn(ctx context.Context, at backend.Location) error {
+	if at.Folder == "" {
+		return nil
+	}
+	out, err := r.c.call(ctx, func(acct gojmap.ID) []gojmap.Method {
+		return []gojmap.Method{&email.Get{Account: acct, IDs: []gojmap.ID{gojmap.ID(at.Ref)}, Properties: []string{"id", "mailboxIds"}}}
+	})
+	if err != nil {
+		return err
+	}
+	g := out[0].(*email.GetResponse)
+	if len(g.List) == 0 || !g.List[0].MailboxIDs[gojmap.ID(at.Folder)] {
+		return fmt.Errorf("jmap: email %s left its mailbox: %w", at.Ref, backend.ErrNotFound)
+	}
+	return nil
 }
 
 // append stores op.Raw in op.To by an upload and Email/import, unless op.To

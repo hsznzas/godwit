@@ -391,7 +391,7 @@ func TestDraftsEmptyStaysWhole(t *testing.T) {
 	h.syncNow(accs[0])
 	h.navigate(Route{Page: PageMail, View: core.View{FolderID: h.folderOf(accs[0], "drafts").ID}})
 	h.emptyWhole(i18n.T("mail.empty"), func() { h.app.mail.reload() })
-	if h.tt.HasText("服务器上的草稿") {
+	if len(h.app.mail.serverDrafts) != 0 {
 		t.Fatal("server drafts section shown when there are no foreign server drafts")
 	}
 }
@@ -405,7 +405,6 @@ func TestForeignServerDraftsShownInDraftsView(t *testing.T) {
 	h.put(accs[0], "Drafts", []byte("Message-ID: <gmail-draft@x>\r\nFrom: alice@example.com\r\nTo: Bob <bob@example.com>\r\nSubject: Remote draft\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nHello from Gmail\r\n"))
 	h.syncNow(accs[0])
 	h.navigate(Route{Page: PageMail, View: core.View{FolderID: h.folderOf(accs[0], "drafts").ID}})
-	h.see("服务器上的草稿")
 	h.see("Remote draft")
 	if h.tt.HasText(i18n.T("mail.empty")) {
 		t.Fatal("empty state shown with a foreign server draft")

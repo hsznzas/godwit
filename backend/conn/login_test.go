@@ -61,3 +61,21 @@ func TestSilentServerNamesStepAndHost(t *testing.T) {
 		assert.Equal(t, FailureTimeout, Classify(err), "%s: %v", step, err)
 	}
 }
+
+// One connection too many is no wrong password: the account must not ask for
+// it again.
+func TestLoginErrBusyIsNotRefused(t *testing.T) {
+	no := func(code imap.ResponseCode, text string) error {
+		return loginErr(context.Background(), "imap", Endpoint{Host: "imap.example.com"}, &imap.Error{Type: imap.StatusResponseTypeNo, Code: code, Text: text})
+	}
+	for _, err := range []error{
+		no(imap.ResponseCodeAlert, "Too many simultaneous connections. (Failure)"),
+		no(imap.ResponseCodeUnavailable, "Temporary failure"),
+		no(imap.ResponseCodeLimit, "try later"),
+	} {
+		require.Error(t, err)
+		assert.NotErrorIs(t, err, backend.ErrAuthFailed)
+	}
+	assert.ErrorIs(t, no(imap.ResponseCodeAuthenticationFailed, "Invalid credentials"), backend.ErrAuthFailed)
+	assert.ErrorIs(t, no("", "Too many failed login attempts"), backend.ErrAuthFailed)
+}

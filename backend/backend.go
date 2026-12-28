@@ -553,6 +553,13 @@ type Receiver interface {
 	Close() error
 }
 
+// FolderWatcher is a Receiver that can watch a folder other than the inbox,
+// on a session of its own: Watch, for the folder at ref. It wakes for mail
+// coming and going there, not for a flag changed.
+type FolderWatcher interface {
+	WatchFolder(ctx context.Context, ref FolderRef, wake func()) error
+}
+
 // Quota is the account's storage on its server, in bytes (ADR 0071).
 type Quota struct{ Used, Limit int64 }
 
